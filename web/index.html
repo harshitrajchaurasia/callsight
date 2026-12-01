@@ -937,18 +937,21 @@ function reviewHtml(r, mon, item) {
     : '<p class="rv-empty">This call has no follow-ups, so there are no subitems.</p>';
   const path = !mon ? "" : `<div class="rv-path" aria-label="Where it goes"><span>Monday.com</span><i>&rsaquo;</i><a href="${esc(mon)}" ${ext}>${esc(board)} &#8599;</a><i>&rsaquo;</i>
       ${again ? `<a href="${esc(item)}" ${ext}>item #${esc(r.monday_item_id)} &#8599;</a>` : "<b>a new item</b>"}</div>`;
+  const ghl = (server.ghl_clients || []).includes(r.client_id) ? step(again ? 2 : 4, "Go High Level: a note on the contact",
+      `The same report, added as a note on ${esc(r.client.name)}'s contact in the CRM, so it's there next to their messages and deals. No message is sent to the client.`,
+      `<div class="mon-update"><div class="mu-head"><span class="mu-av">CS</span><b>Note</b><span class="muted">Call ${esc(r.id)}</span></div><p class="mu-sum">${esc(nm(u.summary))}</p><p class="mu-scores">${esc(u.scores)}</p></div>`) : "";
   const body = !mon
     ? `<div class="rv-note">Monday isn't connected on this server, so nothing is sent anywhere. Approving marks the call as checked here, and that's all.</div>`
     : again
     ? path + `<div class="rv-note">This call is already on Monday. Nothing new is created and the follow-ups there aren't changed: the corrected report below is added to the item as an update.</div>`
-      + step(1, "The update: the corrected report", "Added to the existing item, like a comment.", update)
+      + step(1, "The update: the corrected report", "Added to the existing item, like a comment.", update) + ghl
     : path + step(1, "The item", "One row on the board for this call. Its name gives the client, the call and the reading at a glance.",
         `<div class="mon-item"><span class="mi-bar"></span><span>${esc(pv.item)}</span></div>`)
       + step(2, `Subitems: the follow-ups <span class="muted">(${pv.subitems.length})</span>`, "One under the item for each thing someone agreed to do. Who: a person's name if it was said, else Acme Leads (us, the lead agency) or the client.", subs)
-      + step(3, "The update: the report", "Posted on the item, like a comment, so anyone who opens it sees what happened on the call and why.", update);
+      + step(3, "The update: the report", "Posted on the item, like a comment, so anyone who opens it sees what happened on the call and why.", update) + ghl;
   return `<header class="rv-head"><div><span class="rv-eyebrow">Review before ${mon ? "sending" : "approving"}</span>
       <h2 id="rvTitle">${!mon ? "Approve this call?" : again ? "Update this call on Monday?" : "Send this call to Monday?"}</h2>
-      <p>Nothing has been ${mon ? "sent" : "changed"} yet.${mon ? " Everything below is exactly what will appear on Monday. Nobody there is assigned, mentioned or emailed." : ""}</p></div>
+      <p>Nothing has been ${mon ? "sent" : "changed"} yet.${mon ? " Everything below is exactly what will appear on Monday${(server.ghl_clients || []).includes(r.client_id) ? " and in Go High Level" : ""}. Nobody there is assigned, mentioned or emailed." : ""}</p></div>
       <button type="button" class="rv-x" id="rvCancelX" aria-label="Close">&times;</button></header>
     <div class="rv-body">${body}
       <section class="rv-confirm"><h3>By ${mon ? "sending" : "approving"}, you confirm that</h3><ul>
@@ -1143,7 +1146,7 @@ document.addEventListener("click", async e => {
   b.disabled = true; b.textContent = server.monday_board ? "Approving and sending to Monday..." : "Approving...";
   try {
     const r = await api(`/api/calls/${encodeURIComponent(shown.id)}/approve`, {method: "POST"});
-    flash = r.monday_item_id ? `Approved and sent to Monday: item #${r.monday_item_id}, with the follow-ups as subitems. Use "Open in Monday" above to see it.`
+    flash = r.monday_item_id ? `Approved and sent to Monday: item #${r.monday_item_id}, with the follow-ups as subitems.${r.ghl_note ? " The report is also a note on the client's contact in Go High Level." : ""} Use "Open in Monday" above to see it.`
       : r.connected.monday || r.connected.ghl ? "Approved, but the write to Monday didn't go through. Edit and approve again to retry; the History tab has the details."
       : "Approved. This demo isn't connected to Monday or GHL, so nothing was sent; in a real setup this is when it would be.";
     dlg.close(); renderCall(r); loadCalls(); notify(esc(flash), r.monday_item_id || !(r.connected.monday || r.connected.ghl) ? "ok" : "err");

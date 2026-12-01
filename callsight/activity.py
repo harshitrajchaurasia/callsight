@@ -74,6 +74,11 @@ def edited(before: CallResult, after: CallResult, user: str | None) -> list[tupl
 
 
 def approved(r: CallResult, user: str | None, had_item: str | None, connected: bool) -> str:
+    ghl = " The report was also added as a note on the client's contact in Go High Level." if r.ghl_note else ""
+    return _approved(r, user, had_item, connected) + ghl
+
+
+def _approved(r: CallResult, user: str | None, had_item: str | None, connected: bool) -> str:
     n = len(r.insight.action_items)
     if had_item:
         return f"{_who(user)} approved it again. The corrected report was added to Monday item #{had_item} as an update."

@@ -78,8 +78,8 @@ def send(conn, r: CallResult) -> CallResult:
         sinks.monday_update(r.monday_item_id, [f"Approved again after changes by {r.approved_by or 'a user'}.", *sinks.report(r)])
     elif item := sinks.to_monday(r):
         r.monday_item_id = item
-        store.save(conn, r)
-    sinks.to_ghl(r)
+    r.ghl_note = sinks.to_ghl(r)
+    store.save(conn, r)
     return r
 
 

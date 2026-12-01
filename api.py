@@ -202,7 +202,7 @@ def settings(user: str = Depends(require_session)):
             "monday_board_name": os.getenv("MONDAY_BOARD_NAME") or None,
             "providers": [p for p, k in (("claude", "ANTHROPIC_API_KEY"), ("grok", "XAI_API_KEY")) if os.getenv(k)],
             "default_provider": extract.default_provider(), "keepable": sorted(redact.KEEPABLE),
-            "churn_alert": RULES["churn_alert_min"]}
+            "churn_alert": RULES["churn_alert_min"], "ghl_clients": sinks.ghl_clients()}
 
 
 @app.get("/api/clients", dependencies=api)

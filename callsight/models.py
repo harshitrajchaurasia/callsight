@@ -68,6 +68,7 @@ class CallResult(BaseModel):
     provider: str
     latency_ms: int
     monday_item_id: str | None = None
+    ghl_note: bool = False  # the last approval added a note to the client's GHL contact
     unmasked: list[str] = []  # PII types the user chose to send to the model as said, e.g. ["NAME"]
     speakers: dict[str, str] = {}  # alias -> name as written ("Person 2" -> "Linda"); kept here, never sent to a model
     churn_min: float | None = None  # the churn-alert threshold this call was processed with (None = rules.json)
