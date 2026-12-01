@@ -184,6 +184,13 @@ def test_sinks_monday_and_ghl(tmp_path, monkeypatch):
     assert any("[unverified]" in j["variables"].get("body", "") for _, j in sent)  # churn quote isn't in this transcript
     monkeypatch.setenv("GHL_API_KEY", "k"); monkeypatch.setenv("GHL_CONTACTS", '{"C-03": "abc"}')
     assert sinks.to_ghl(r, post=post) and sent[-1][0].endswith("/contacts/abc/notes")
+    assert sinks.ghl_clients() == ["C-03"]
+    from callsight import activity
+    monkeypatch.setattr(sinks, "to_ghl", lambda r: True)
+    monkeypatch.setattr(sinks, "to_monday", lambda r: "42")  # offline
+    a = pipeline.approve(store.connect(str(tmp_path / "t.db")), r, "ana")
+    assert a.ghl_note and "Go High Level" in activity.approved(a, "ana", None, True)
+    assert store.get(store.connect(str(tmp_path / "t.db")), "CALL-M").ghl_note  # saved, not just in memory
 
 
 def test_alias_speakers_hides_names_from_labels_and_text():

@@ -155,6 +155,11 @@ def to_monday(r: CallResult, *, post=requests.post) -> str | None:
     return item
 
 
+def ghl_clients() -> list[str]:
+    """Our client ids that have a GHL contact, when GHL is on (the approve window says a note will go there)."""
+    return sorted(json.loads(os.getenv("GHL_CONTACTS") or "{}")) if os.getenv("GHL_API_KEY") else []
+
+
 def to_ghl(r: CallResult, *, post=requests.post) -> bool:
     return ghl_note(r.client_id, f"Call {r.id}\n" + "\n".join(report(r)), post=post)
 
