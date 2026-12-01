@@ -951,7 +951,7 @@ function reviewHtml(r, mon, item) {
       + step(3, "The update: the report", "Posted on the item, like a comment, so anyone who opens it sees what happened on the call and why.", update) + ghl;
   return `<header class="rv-head"><div><span class="rv-eyebrow">Review before ${mon ? "sending" : "approving"}</span>
       <h2 id="rvTitle">${!mon ? "Approve this call?" : again ? "Update this call on Monday?" : "Send this call to Monday?"}</h2>
-      <p>Nothing has been ${mon ? "sent" : "changed"} yet.${mon ? " Everything below is exactly what will appear on Monday${(server.ghl_clients || []).includes(r.client_id) ? " and in Go High Level" : ""}. Nobody there is assigned, mentioned or emailed." : ""}</p></div>
+      <p>Nothing has been ${mon ? "sent" : "changed"} yet.${mon ? ` Everything below is exactly what will appear on Monday${(server.ghl_clients || []).includes(r.client_id) ? " and in Go High Level" : ""}. Nobody there is assigned, mentioned or emailed.` : ""}</p></div>
       <button type="button" class="rv-x" id="rvCancelX" aria-label="Close">&times;</button></header>
     <div class="rv-body">${body}
       <section class="rv-confirm"><h3>By ${mon ? "sending" : "approving"}, you confirm that</h3><ul>
