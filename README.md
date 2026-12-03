@@ -24,7 +24,9 @@ pasted transcript ────────────────────�
 - **Alerts are rules in code** (`config/rules.json`), not model output. A churn alert needs a churn score over the
   threshold and a found quote. A low score that contradicts quoted churn reasons is flagged for a person.
 - **Write-outs.** A Monday item per call (action items as subitems, the report as an update) and a note on the
-  client's GHL contact. Before writing, it reads the board's subscribers and stops unless every one is on an
+  client's GHL contact. If the board has CallSight's columns (`tools/monday_setup.py` adds them once), the item also
+  fills Risk, Sentiment, Risk of leaving %, Upsell signals, Action items, Account manager, Call date and Summary, so the
+  board reads as a client-health view; re-approving a corrected call updates them. Before writing, it reads the board's subscribers and stops unless every one is on an
   allowlist; it never sets people columns or @mentions, so nobody gets notified by it.
 - **Ask across calls.** Local embeddings (fastembed `bge-small-en-v1.5`) over SQLite. The answer cites sources, and
   code checks that every citation was actually retrieved.
@@ -152,6 +154,7 @@ cp .env.example .env            # one model key is enough; PII Shield must be ru
 ```
 Settings that matter in `.env` (see `.env.example`): `WHISPER_MODEL` (default `small.en`), `SECOND_OPINION=0` to turn
 the second reader off, `DAILY_BUDGET_USD`, and the Monday/GHL ids (both off unless set).
+With Monday on, `.venv/bin/python tools/monday_setup.py` adds the board columns once (`--backfill` fills items already sent).
 Test audio is synthesised with Piper (`tools/make_audio.py`, voices in `models/`), one voice per channel.
 
 MIT licence. All clients, people and calls are made up.
