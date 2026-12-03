@@ -28,6 +28,11 @@ def test_api_login_validation_and_a_call(tmp_path, monkeypatch):
     monkeypatch.setattr(redact, "redact", lambda segs, **kw: (_ for _ in ()).throw(redact.RedactionUnavailable("down")))
     assert c.post("/api/calls", data={"client_id": "C-03", "transcript": "a: b", "provider": "claude"}).status_code == 503
     assert len(c.get("/api/samples").json()) == 23
+    monkeypatch.setattr(extract, "USAGE_PATH", str(tmp_path / "usage.jsonl"))
+    assert c.post(f"/api/calls/{r.json()['id']}/approve", json={}).status_code == 200
+    res = c.get("/api/usage").json()["results"]  # u is the admin
+    assert (res["calls"], res["approved"], res["action_items"], res["minutes_per_call"]) == (1, 1, 1, 8.0)
+    assert res["high_risk"] == 1 and res["upsell"] == 0 and res["usd_per_call"] is None  # nothing in the usage log
     assert c.post("/api/logout").status_code == 200 and c.get("/api/calls").status_code == 401
 
 

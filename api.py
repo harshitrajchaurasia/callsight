@@ -198,7 +198,7 @@ def me(request: Request, cs_session: str | None = Cookie(default=None)):
 def settings(user: str = Depends(require_session)):
     """What the settings page can offer, and the server defaults it starts from."""
     from callsight.config import RULES
-    return {"user": user, "admin": _admin(user), "team": command.TEAM, "monday_board": sinks.board_url(),
+    return {"user": user, "admin": _admin(user), "team": command.TEAM, "monday_board": sinks.board_url(), "monday_tasks_board": sinks.tasks_board_url(),
             "monday_board_name": os.getenv("MONDAY_BOARD_NAME") or None,
             "providers": [p for p, k in (("claude", "ANTHROPIC_API_KEY"), ("grok", "XAI_API_KEY")) if os.getenv(k)],
             "default_provider": extract.default_provider(), "keepable": sorted(redact.KEEPABLE),
@@ -402,7 +402,7 @@ class Edit(BaseModel):
 @app.patch("/api/calls/{call_id}", dependencies=api)
 async def edit_call(call_id: str, body: Edit, user: str = Depends(require_session)):
     if any(len(a.task) > 300 or len(a.quote) > 500 or len(a.due or "") > 80 or len(a.speaker or "") > 80 for a in body.action_items or []):
-        raise HTTPException(422, "a follow-up is too long")
+        raise HTTPException(422, "an action item is too long")
     r = _get(call_id, user)
     before = r.model_copy(deep=True)  # edit() changes r in place
     r = await run_in_threadpool(pipeline.edit, conn, r, user, **body.model_dump(exclude_none=True, exclude={"action_items"}),
@@ -452,7 +452,8 @@ async def rerun_call(call_id: str, body: Rerun, request: Request, user: str = De
 
 @app.get("/api/usage", dependencies=api)
 def usage(user: str = Depends(require_session)):
-    """Model spend from the usage log: today, by day, by model, by user, by call. Admin only."""
+    """Results (what the calls produced, time saved as an estimate) and model spend from the usage log: today, by day,
+    by model, by user, by call. Admin only."""
     if not _admin(user):
         raise HTTPException(403, "admins only")
     rows = []
@@ -471,7 +472,14 @@ def usage(user: str = Depends(require_session)):
             o["usd"] += r["usd"]; o["requests"] += 1; o["tokens_in"] += r.get("in", 0); o["tokens_out"] += r.get("out", 0)
         return {k: v | {"usd": round(v["usd"], 4)} for k, v in out.items()}
     today = time.strftime("%Y-%m-%d", time.gmtime())
-    return {"today": total(day).get(today, {"usd": 0, "requests": 0}), "cap": float(os.getenv("DAILY_BUDGET_USD") or 0),
+    calls, priced = store.all_calls(conn), [v["usd"] for k, v in total(lambda r: r.get("call")).items() if k != "-"]
+    minutes = float(os.getenv("MINUTES_SAVED_PER_CALL", "8"))  # an assumption until timed on real calls
+    approved = sum(r.approved_by is not None for r in calls)
+    results = {"calls": len(calls), "approved": approved, "action_items": sum(len(r.insight.action_items) for r in calls),
+               "upsell": sum(c.kind == "upsell_signals" and c.found for r in calls for c in r.checks),
+               "high_risk": sum(sinks.risk_level(r) == "High" for r in calls), "minutes_per_call": minutes,
+               "hours_saved": round(approved * minutes / 60, 1), "usd_per_call": round(sum(priced) / len(priced), 4) if priced else None}
+    return {"results": results, "today": total(day).get(today, {"usd": 0, "requests": 0}), "cap": float(os.getenv("DAILY_BUDGET_USD") or 0),
             "by_day": dict(sorted(total(day).items())[-14:]), "by_model": total(lambda r: r["model"]),
             "by_user": total(lambda r: r.get("user")), "by_call": dict(sorted(total(lambda r: r.get("call")).items())[-50:])}
 

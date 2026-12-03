@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CallSight</title>
-<meta name="description" content="Turns recorded client calls into checked summaries, alerts and follow-up tasks. Free and open source.">
+<meta name="description" content="Turns recorded client calls into checked summaries, alerts and action items. Free and open source.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232b59c3'/%3E%3Cpath d='M8 16h2M12 11v10M16 7v18M20 12v8M24 15v2' stroke='%23ffc65c' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
 <script>try { document.documentElement.dataset.theme = localStorage.getItem("cs-theme") === "dark" ? "dark" : "light"; } catch (e) {}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -384,7 +384,7 @@ a, button, select, input, textarea, summary { -webkit-tap-highlight-color:transp
 
     <section data-view="calls" hidden>
       <div class="vhead"><h2>All processed calls <small class="muted" id="ncalls"></small></h2>
-        <p>Every call CallSight has analysed. Open one to see its summary, alerts and follow-ups, and to approve it.</p></div>
+        <p>Every call CallSight has analysed. Open one to see its summary, alerts and action items, and to approve it.</p></div>
       <div class="card">
         <div class="filters"><input type="search" id="filter" aria-label="Search calls" placeholder="Search by client name">
           <div class="chips" id="callFilters" role="group" aria-label="Show">
@@ -468,19 +468,19 @@ a, button, select, input, textarea, summary { -webkit-tap-highlight-color:transp
           <div class="opts" id="provOpts"></div></div>
         <div class="set"><div><h3>Privacy</h3><p>What is hidden before the AI sees a call. This happens on this server, before anything leaves it.</p></div>
           <div class="opts">
-            <label class="opt"><input type="checkbox" name="keep" value="NAME"><span>Send names as said<small>Off by default: names are swapped for "Person 1, 2..." and put back on our side, so follow-ups still show who.</small></span></label>
+            <label class="opt"><input type="checkbox" name="keep" value="NAME"><span>Send names as said<small>Off by default: names are swapped for "Person 1, 2..." and put back on our side, so action items still show who.</small></span></label>
             <label class="opt"><input type="checkbox" name="keep" value="LOCATION"><span>Send places as said<small>Cities and states, e.g. "leads in Austin".</small></span></label>
             <p class="help" style="margin:4px 0 0">Phone numbers, emails, card, account and ID numbers are always masked. Company names are never masked.</p></div></div>
         <div class="set"><div><h3>Leaving alert</h3><p>Alert the account manager when a client's risk of leaving is at or above this.</p></div>
           <div><div class="row"><input type="range" name="churn" min="30" max="90" step="5" aria-label="Churn alert threshold"><b id="churnVal"></b></div>
             <p class="help" style="margin:4px 0 0">Applies to calls processed from now on. Default <span id="churnDef"></span>.</p></div></div>
-        <div class="set" id="usageRow" hidden><div><h3>Usage and cost</h3><p>What the AI has cost, by day, person and call. Only the admin sees this.</p></div><div><a class="btn ghost" href="#usage">Open the usage page</a></div></div>
+        <div class="set" id="usageRow" hidden><div><h3>Results and cost</h3><p>What the calls produced, the time saved, and what the AI has cost, by day, person and call. Only the admin sees this.</p></div><div><a class="btn ghost" href="#usage">Open the results page</a></div></div>
         <div class="set"><div></div><div><button type="button" class="btn ghost" id="reset">Reset to defaults</button></div></div>
       </form>
     </section>
 
     <section data-view="activity" hidden>
-      <div class="vhead"><h2>Activity</h2><p>What happened, newest first: calls sent in and what the AI made of them, edits, ticked follow-ups, approvals and
+      <div class="vhead"><h2>Activity</h2><p>What happened, newest first: calls sent in and what the AI made of them, edits, ticked action items, approvals and
         what was sent to Monday, tasks from voice, and questions. <span id="actScope"></span></p></div>
       <div class="card"><div class="chips" id="actFilters" role="group" aria-label="Show">
           <button type="button" data-af="all" aria-pressed="true">All work</button><button type="button" data-af="mine" aria-pressed="false">Only mine</button>
@@ -489,7 +489,7 @@ a, button, select, input, textarea, summary { -webkit-tap-highlight-color:transp
         <div id="actBody" style="margin-top:14px"></div></div>
     </section>
 
-    <section data-view="usage" hidden><div class="vhead"><h2>Usage and cost</h2><p>AI spend from the app's own log (tests and evals not included). Times are UTC.</p></div><div id="usageBody"></div></section>
+    <section data-view="usage" hidden><div class="vhead"><h2>Results and cost</h2><p>What the calls produced, then AI spend from the app's own log (tests and evals not included). Times are UTC.</p></div><div id="usageBody"></div></section>
 
     <section data-view="how" hidden>
       <div class="vhead"><h2>How it works</h2><p>Every call goes through the same five steps. Only step 3 uses an outside AI.</p></div>
@@ -525,7 +525,7 @@ const ICON = {
 const STEPS = [
   ["listen", "1. Listen", "Speech-to-text on this server, from an upload or live from the microphone. In a stereo recording each speaker has a channel."],
   ["mask", "2. Mask", "Names, phones, emails and card numbers become [NAME], [PHONE]... before any AI sees the call. No masking, no call."],
-  ["extract", "3. Extract", "An AI model (Claude or Grok) writes the summary, the risk of leaving, signs they want more, and the follow-ups, quoting the words behind each."],
+  ["extract", "3. Extract", "An AI model (Claude or Grok) writes the summary, the sentiment, the risk of leaving, upsell signals and the action items, quoting the words behind each."],
   ["check", "4. Check", "CallSight checks every quote against the transcript. A point whose quote isn't there is marked unverified and can't raise an alert."],
   ["act", "5. Review and act", "Rules in code raise the alerts. A person corrects and approves; only then does the call go to Monday.com (and the CRM, where one is connected)."]];
 $$(".flow").forEach(el => el.innerHTML = STEPS.map(([i, t, d]) => `<li><span class="ic">${ICON[i]}</span><h3>${t}</h3><p>${d}</p></li>`).join(""));
@@ -799,7 +799,7 @@ $("#callForm").onsubmit = async e => {
   let stage = upload ? "upload" : "masking", detail = "", second = false;
   const steps = () => [...(upload ? [["upload", "Uploading the recording"], ["transcribing", `Turning speech into text on this server${detail}`]] : []),
     ["masking", "Hiding personal details (names, phone numbers, emails, card numbers) with PII Shield"],
-    ["analysing", `${model} reads the masked call and drafts a summary, the risk of leaving, the client's mood and the follow-ups`],
+    ["analysing", `${model} reads the masked call and drafts a summary, the risk of leaving, the sentiment, upsell signals and the action items`],
     ...(second ? [["second opinion", "The reading is borderline, so the other model reads the call too"]] : []),
     ["checking", "Code checks every quote against the transcript, then the rules decide the alerts"]];
   const draw = () => { const list = steps(), at = list.findIndex(([k]) => k === stage);
@@ -816,7 +816,7 @@ $("#callForm").onsubmit = async e => {
   try { const r = await api("/api/calls", {method:"POST", body:fd}); e.target.transcript.value = ""; e.target.audio.value = ""; $("#sample").value = "";
         if (mode === "mic") callRec.reset();
         $("#callProg").innerHTML = "";
-        await loadCalls(); arrival = "Done. This is the AI's draft. Check the alerts and follow-ups (and the quotes behind them), fix anything with Edit, then Approve. The History tab shows each step.";
+        await loadCalls(); arrival = "Done. This is the AI's draft. Check the alerts and action items (and the quotes behind them), fix anything with Correct the draft, then review and approve. The History tab shows each step.";
         location.hash = r.id; }
   catch (err) { $("#callProg").innerHTML = ""; $("#callErr").textContent = err.message; $("#callErr").scrollIntoView({block: "center", behavior: "smooth"}); if (mode === "mic") callRec.say(""); }
   finally { clearInterval(poll); $("#callBtn").disabled = false; $("#callBtn").textContent = "Process call";
@@ -825,7 +825,7 @@ $("#callForm").onsubmit = async e => {
 
 // --- one call ----------------------------------------------------------------------------------------------------
 // stored alerts say "churn"; show plain words (the rules and saved calls keep their wording)
-const plain = t => t.replace(/\b1 (signal|point)\(s\)/g, "1 $1").replace(/\(s\)/g, "s").replace(/\bChurn risk\b/g, "Risk of leaving").replace(/\bchurn risk\b/g, "risk of leaving").replace(/\bscores churn\b/g, "scores the risk of leaving").replace(/quoted churn reasons/g, "quoted reasons for leaving").replace(/: set one in Monday$/, ": give them a date with Correct the draft, or on Monday once it's approved");
+const plain = t => t.replace(/\b1 (signal|point)\(s\)/g, "1 $1").replace(/\(s\)/g, "s").replace(/\bChurn risk\b/g, "Risk of leaving").replace(/\bchurn risk\b/g, "risk of leaving").replace(/\bscores churn\b/g, "scores the risk of leaving").replace(/quoted churn reasons/g, "quoted reasons for leaving").replace(/\bfollow-ups\b/g, "action items").replace(/\bfollow-up\b/g, "action item").replace(/\bclient mood\b/g, "sentiment").replace(/: set one in Monday$/, ": give them a date with Correct the draft, or on Monday once it's approved");
 function alertHtml(a) {
   const [cls, ic] = /^Churn risk \d+%:/.test(a) ? ["a-bad", "warn"] : /person should check/.test(a) ? ["a-warn", "warn"]
     : /^Upsell/.test(a) ? ["a-ok", "up"] : ["a-info", "info"];
@@ -869,11 +869,11 @@ function renderCall(r) {
         : mon ? "" : " · Monday isn't connected on this server, so nothing was sent"}</span>`
     : `<span class="state st-draft">Waiting for review</span><span>${r.edited_by != null ? `Edited${by(r.edited_by)}. ` : ""}Nobody has checked the AI's draft yet${mon ? ", and nothing has gone to Monday" : ""}. Read it below. If something is wrong, <b>correct the draft</b>; when it's right, <b>${mon ? "review and send it to Monday" : "review and approve it"}</b>.</span>`;
   const explain = `<details class="more"><summary>What do these mean?</summary><div class="explain">
-    <p><b>Waiting for review:</b> the AI has read the call and drafted the summary, scores and follow-ups, but no person has checked them yet. Nothing has been sent anywhere.</p>
+    <p><b>Waiting for review:</b> the AI has read the call and drafted the summary, scores, upsell signals and action items, but no person has checked them yet. Nothing has been sent anywhere.</p>
     <p><b>${mon ? "Review and send to Monday" : "Review and approve"}:</b> opens a preview of exactly what will be sent. If it's right, you send it (if not, <b>Correct the draft</b> first). CallSight then creates an item for this call on the
       ${mon ? `<a href="${esc(mon)}" target="_blank" rel="noopener">Monday board &#8599;</a>` : "Monday board (not connected on this server)"},
-      with each follow-up as a subitem and the summary and alerts as an update. Afterwards an "Open in Monday" link appears here.</p>
-    <p><b>Ticking a follow-up:</b> marks it done. It drops off Today and the client's open list and stays approved; on an approved call, a "Done: ..." note is added to the Monday item.</p>
+      with risk, sentiment, upsell signals and action items in the board's columns, each action item as a subitem, and the summary and alerts as an update. Afterwards an "Open in Monday" link appears here.</p>
+    <p><b>Ticking an action item:</b> marks it done. It drops off Today and the client's open list and stays approved; on an approved call, a "Done: ..." note is added to the Monday item.</p>
     <p><b>Correcting after approval:</b> the call goes back to waiting for review. Sending it again posts the corrected report on the same Monday item, not a new one.</p></div></details>`;
   const ev = r.checks.map(c => `<div class="ev ${c.found ? "found" : "miss"}"><span class="k">${esc(QKIND[c.kind] || c.kind.replace("_", " "))}</span>${esc(c.text)}
       ${c.found ? `<span class="tick b-low">&#10003; found</span><button class="ts" data-at="${c.at}" title="Show in transcript">${where(c.at)}</button>`
@@ -937,7 +937,7 @@ function reviewHtml(r, mon, item) {
       ${pts.length ? `<h4>What the AI found, and where it was said</h4><ul>${pts.slice(0, 5).join("")}</ul>${pts.length > 5 ? `<details><summary>${pts.length - 5} more</summary><ul>${pts.slice(5).join("")}</ul></details>` : ""}` : ""}</div>`;
   const subs = pv.subitems.length ? `<div class="scroll"><table class="mon-sub"><thead><tr><th>Who</th><th>Task</th><th>Due</th></tr></thead><tbody>${pv.subitems.map(x =>
       `<tr><td><span class="owner ${x.side === "us" ? "o-us" : "o-client"}">${esc(nm(x.who))}</span></td><td>${esc(x.task)}</td><td>${x.due ? esc(x.due) : '<span class="muted">none</span>'}</td></tr>`).join("")}</tbody></table></div>`
-    : '<p class="rv-empty">This call has no follow-ups, so there are no subitems.</p>';
+    : '<p class="rv-empty">This call has no action items, so there are no subitems.</p>';
   const path = !mon ? "" : `<div class="rv-path" aria-label="Where it goes"><span>Monday.com</span><i>&rsaquo;</i><a href="${esc(mon)}" ${ext}>${esc(board)} &#8599;</a><i>&rsaquo;</i>
       ${again ? `<a href="${esc(item)}" ${ext}>item #${esc(r.monday_item_id)} &#8599;</a>` : "<b>a new item</b>"}</div>`;
   const ghl = (server.ghl_clients || []).includes(r.client_id) ? step(again ? 2 : 4, "Go High Level: a note on the contact",
@@ -946,7 +946,7 @@ function reviewHtml(r, mon, item) {
   const body = !mon
     ? `<div class="rv-note">Monday isn't connected on this server, so nothing is sent anywhere. Approving marks the call as checked here, and that's all.</div>`
     : again
-    ? path + `<div class="rv-note">This call is already on Monday. Nothing new is created and the follow-ups there aren't changed: the corrected report below is added to the item as an update.</div>`
+    ? path + `<div class="rv-note">This call is already on Monday. Nothing new is created and the subitems there aren't changed; its columns are updated and the corrected report below is added to the item as an update.</div>`
       + step(1, "The update: the corrected report", "Added to the existing item, like a comment.", update) + ghl
     : path + step(1, "The item", `One row on the board for this call. Its name${pv.columns.length ? " and the board's columns" : ""} give the client, the call and the reading at a glance.`,
         `<div class="mon-item"><span class="mi-bar"></span><span>${esc(pv.item)}</span></div>${pv.columns.length ? `<div class="scroll"><table class="mon-sub"><thead><tr>${pv.columns.map(([t]) => `<th>${esc(t)}</th>`).join("")}</tr></thead>
@@ -961,15 +961,15 @@ function reviewHtml(r, mon, item) {
       <section class="rv-confirm"><h3>By ${mon ? "sending" : "approving"}, you confirm that</h3><ul>
         <li>the summary says what happened on the call</li>
         <li>a <b>${pct}%</b> risk of leaving and a <b>${esc(i.sentiment)}</b> sentiment are right</li>
-        <li>the ${i.action_items.length} follow-up${i.action_items.length === 1 ? "" : "s"}, and who does each, are right</li></ul>
-        ${mon ? '<p class="rv-hint">Ticking a follow-up here later adds a "Done" note to the item; editing the call later means reviewing it again.</p>' : ""}</section></div>
+        <li>the ${i.action_items.length} action item${i.action_items.length === 1 ? "" : "s"}, and who does each, are right</li></ul>
+        ${mon ? '<p class="rv-hint">Ticking an action item here later adds a "Done" note to the item; editing the call later means reviewing it again.</p>' : ""}</section></div>
     <footer class="rv-foot"><button type="button" class="btn ghost" id="rvEdit">Correct the draft first</button><span class="grow"></span>
       <button type="button" class="btn ghost" id="rvCancel">Cancel</button>
       <button type="button" class="btn" id="rvSend">${!mon ? "Approve" : again ? "Approve and update Monday" : "Send to Monday"}</button></footer>`;
 }
 // --- history of one call, and the Activity page ---------------------------------------------------------------------
 const KINDNAME = {processed: ["Sent in"], masked: ["Masked"], read: ["AI read it"], second: ["Second opinion"], checked: ["Quotes checked"],
-  alerts: ["Alerts"], waiting: ["Draft ready"], edited: ["Edited"], ticked: ["Follow-up"], approved: ["Approved", "ok"], rerun: ["Re-run"],
+  alerts: ["Alerts"], waiting: ["Draft ready"], edited: ["Edited"], ticked: ["Action item"], approved: ["Approved", "ok"], rerun: ["Re-run"],
   deleted: ["Deleted", "bad"], failed: ["Failed", "bad"], login: ["Signed in"], voice: ["Voice"], ask: ["Question"]};
 const kindTag = k => { const [n, c] = KINDNAME[k] || [k]; return `<span class="k ${c || ""}">${esc(n)}</span>`; };
 // Your own actions read "you" instead of your login name (events start with the actor's login).
@@ -979,7 +979,7 @@ const yours = e => !e.user || e.user !== server.user || !e.text.startsWith(e.use
 const clock = t => new Date(t * 1000).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"});
 function historyHtml(r) {
   const h = (r.history || []).slice().reverse();  // oldest first: it reads as the call's story
-  const intro = '<p class="help">What happened to this call, oldest first: processing, edits, ticked follow-ups and approvals.</p>';
+  const intro = '<p class="help">What happened to this call, oldest first: processing, edits, ticked action items and approvals.</p>';
   if (h.length) return intro + `<ol class="hist">${h.map(e => `<li><time datetime="${new Date(e.ts * 1000).toISOString()}">${day(e.ts)}, ${clock(e.ts)}</time><span>${kindTag(e.kind)}${esc(plain(yours(e)))}</span></li>`).join("")}</ol>`;
   const old = [[r.created, "processed", `Processed and read by ${PROVIDER[r.provider] || r.provider}.`],
     ...(r.edited_by != null ? [[null, "edited", `Edited by ${me(r.edited_by) || "someone"}.`]] : []),
@@ -1055,10 +1055,10 @@ document.addEventListener("click", async e => {
   const d = e.target.closest(".dtabs button"); if (d) dtab(d.dataset.to);
   const x = e.target.closest("[data-x]"); if (!x || !shown) return;
   const r = shown;
-  if (x.dataset.x === "copy") { try { await navigator.clipboard.writeText(report(r)); notify("Report copied: summary, scores, alerts and follow-ups as plain text. Paste it into an email, chat or doc."); } catch { prompt("Copy the report:", report(r)); } }
+  if (x.dataset.x === "copy") { try { await navigator.clipboard.writeText(report(r)); notify("Report copied: summary, scores, alerts, upsell signals and action items as plain text. Paste it into an email, chat or doc."); } catch { prompt("Copy the report:", report(r)); } }
   if (x.dataset.x === "email") { location.href = recap(r); notify("Opening your email app with a recap draft for the client. Nothing is sent until you send it yourself.", "info"); }
-  if (x.dataset.x === "csv") { download(`${r.id}-follow-ups.csv`, [CSV_HEAD, ...followRows(r)].map(row => row.map(csvCell).join(",")).join("\n"));
-    notify(`Downloaded ${esc(r.id)}-follow-ups.csv: one row per follow-up. It opens in Excel or Google Sheets.`); }
+  if (x.dataset.x === "csv") { download(`${r.id}-action-items.csv`, [CSV_HEAD, ...followRows(r)].map(row => row.map(csvCell).join(",")).join("\n"));
+    notify(`Downloaded ${esc(r.id)}-action-items.csv: one row per action item. It opens in Excel or Google Sheets.`); }
   if (x.dataset.x === "delete" && confirm(`Delete ${r.id}? It disappears for everyone, and its quotes leave "Ask". This can't be undone.`)) {
     try { await api(`/api/calls/${encodeURIComponent(r.id)}`, {method: "DELETE"}); await loadCalls(); location.hash = "calls"; notify(`Deleted ${esc(r.id)}. It's recorded on the Activity page.`); }
     catch (err) { notify(esc(err.message), "err"); }
@@ -1087,7 +1087,7 @@ function editForm() {
   const draft = items(), riskWord = v => v >= 60 ? "High" : v >= 30 ? "Medium" : "Low";
   const step = (n, title, hint, body) => `<section class="rv-step"><div class="rv-n">${n}</div><div class="rv-main"><h3>${title}</h3><p class="rv-hint">${hint}</p>${body}</div></section>`;
   const card = (a, n) => `<div class="fu" data-n="${n}">
-      <div class="fu-top"><span class="fu-num">Follow-up ${n + 1}</span><button type="button" class="linkbtn fu-del" data-del="${n}">Remove</button></div>
+      <div class="fu-top"><span class="fu-num">Action item ${n + 1}</span><button type="button" class="linkbtn fu-del" data-del="${n}">Remove</button></div>
       <label>What needs doing</label><textarea data-k="task" rows="2" maxlength="300" required placeholder="e.g. Send the client the consent records">${esc(a.task)}</textarea>
       <div class="fu-grid">
         <div><label>Whose job is it</label><select data-k="owner"><option value="us" ${a.owner === "us" ? "selected" : ""}>Ours (Acme Leads)</option>
@@ -1102,19 +1102,19 @@ function editForm() {
     <div class="rv-body">
       ${step(1, "Summary", "What happened on the call, in two or three sentences. It's the first thing people read here and on Monday.",
         `<textarea id="eSum" name="summary" rows="5" maxlength="2000" required>${esc(i.summary)}</textarea>`)}
-      ${step(2, "How the client feels", "Their mood across the whole call, and how likely they are to stop buying from us.",
-        `<div class="moods" role="radiogroup" aria-label="Client mood">${MOODS.map(([v, t, d]) => `<label class="mood"><input type="radio" name="sentiment" value="${v}" ${v === i.sentiment ? "checked" : ""}><span><b>${t}</b><small>${d}</small></span></label>`).join("")}</div>
+      ${step(2, "Sentiment and risk", "How the client felt across the whole call, and how likely they are to stop buying from us.",
+        `<div class="moods" role="radiogroup" aria-label="Sentiment">${MOODS.map(([v, t, d]) => `<label class="mood"><input type="radio" name="sentiment" value="${v}" ${v === i.sentiment ? "checked" : ""}><span><b>${t}</b><small>${d}</small></span></label>`).join("")}</div>
          <label for="eRisk" style="margin-top:16px">Risk of leaving: <b id="eRiskVal"></b></label>
          <input id="eRisk" type="range" name="risk" min="0" max="100" step="5" value="${Math.round(i.churn_risk * 20) * 5}">
          <p class="rv-hint" style="margin:4px 0 0">${th}% or more raises an alert for the account manager.</p>`)}
-      ${step(3, "Follow-ups", "Everything someone agreed to do on the call. On Monday each becomes a subitem under the call.",
-        `<div id="eItems"></div><button type="button" class="btn ghost" id="eAdd">+ Add a follow-up</button>`)}
+      ${step(3, "Action items", "Everything someone agreed to do on the call. On Monday each becomes a subitem under the call.",
+        `<div id="eItems"></div><button type="button" class="btn ghost" id="eAdd">+ Add an action item</button>`)}
       <div class="rv-note">When you save, the alerts are worked out again from your version.${approved ? " The call goes back to <b>Waiting for review</b>; review and send it again to update its Monday item." : " Then use <b>Review and send to Monday</b> when it's right."}</div>
       <div class="err" id="eErr" role="alert"></div></div>
     <footer class="rv-foot"><span class="grow"></span><button type="button" class="btn ghost" id="eCancel">Cancel</button>
       <button class="btn" id="eSave">Save corrections</button></footer></form>`;
   const risk = () => { const v = +$("#eRisk").value; $("#eRiskVal").textContent = `${v}% (${riskWord(v)})`; };
-  const draw = () => $("#eItems").innerHTML = draft.map(card).join("") || '<p class="rv-empty" style="margin-bottom:10px">No follow-ups. Add one if something was agreed.</p>';
+  const draw = () => $("#eItems").innerHTML = draft.map(card).join("") || '<p class="rv-empty" style="margin-bottom:10px">No action items. Add one if something was agreed.</p>';
   draw(); risk();
   $("#eRisk").oninput = risk;
   $("#eItems").oninput = $("#eItems").onchange = e => { const el = e.target, n = el.closest(".fu")?.dataset.n; if (n != null && el.dataset.k) draft[n][el.dataset.k] = el.value || (el.dataset.k === "task" ? "" : null); };
@@ -1155,7 +1155,7 @@ document.addEventListener("click", async e => {
   b.disabled = true; b.textContent = server.monday_board ? "Approving and sending to Monday..." : "Approving...";
   try {
     const r = await api(`/api/calls/${encodeURIComponent(shown.id)}/approve`, {method: "POST"});
-    flash = r.monday_item_id ? `Approved and sent to Monday: item #${r.monday_item_id}, with the follow-ups as subitems.${r.ghl_note ? " The report is also a note on the client's contact in Go High Level." : ""} Use "Open in Monday" above to see it.`
+    flash = r.monday_item_id ? `Approved and sent to Monday: item #${r.monday_item_id}, with its columns filled and the action items as subitems.${r.ghl_note ? " The report is also a note on the client's contact in Go High Level." : ""} Use "Open in Monday" above to see it.`
       : r.connected.monday || r.connected.ghl ? "Approved, but the write to Monday didn't go through. Edit and approve again to retry; the History tab has the details."
       : "Approved. This demo isn't connected to Monday or GHL, so nothing was sent; in a real setup this is when it would be.";
     dlg.close(); renderCall(r); loadCalls(); notify(esc(flash), r.monday_item_id || !(r.connected.monday || r.connected.ghl) ? "ok" : "err");
@@ -1221,7 +1221,7 @@ function actionRows(list) {
   return list.map(a => `<div class="todo ${a.done ? "done" : ""}"><input type="checkbox" data-act="${a.id}" ${a.done ? "checked" : ""} aria-label="Done: ${esc(a.text)}">
     <span class="owner ${a.kind === "task" ? "o-us" : "o-client"}">${a.kind}</span>
     <span>${a.assignee ? `<span class="who-name">${esc(a.assignee)}</span>: ` : ""}<span class="task">${esc(a.text)}</span>
-      <span class="due">${a.client_id ? "· " + esc(CL(a.client_id).name) : ""}${a.due ? " · due " + esc(a.due) : ""}${a.monday_item_id ? (server.monday_board ? ` · <a href="${esc(server.monday_board)}/pulses/${esc(a.monday_item_id)}" target="_blank" rel="noopener">Monday #${esc(a.monday_item_id)} &#8599;</a>` : ` · Monday #${esc(a.monday_item_id)}`) : ""} · ${day(a.created)}${""}</span></span></div>`).join("");
+      <span class="due">${a.client_id ? "· " + esc(CL(a.client_id).name) : ""}${a.due ? " · due " + esc(a.due) : ""}${a.monday_item_id ? (server.monday_tasks_board ? ` · <a href="${esc(server.monday_tasks_board)}/pulses/${esc(a.monday_item_id)}" target="_blank" rel="noopener">Monday #${esc(a.monday_item_id)} &#8599;</a>` : ` · Monday #${esc(a.monday_item_id)}`) : ""} · ${day(a.created)}${""}</span></span></div>`).join("");
 }
 document.addEventListener("change", async e => {
   const c = e.target.closest("[data-act]"); if (!c) return;
@@ -1272,7 +1272,7 @@ document.addEventListener("click", async e => {
   c.disabled = true; c.textContent = a.kind === "task" ? "Saving, and creating it on Monday..." : "Saving, and adding it to the CRM...";
   try {
     const r = await api("/api/actions", json("POST", {kind: a.kind, text: a.text, assignee: a.assignee, client_id: a.client_id, due: a.due}));
-    const where = r.monday_item_id ? `Created Monday item <a href="${esc(server.monday_board || "")}/pulses/${esc(r.monday_item_id)}" target="_blank" rel="noopener">#${esc(r.monday_item_id)} &#8599;</a>.` : r.ghl ? "Added to the client's GHL contact." :
+    const where = r.monday_item_id ? `Created Monday item <a href="${esc(server.monday_tasks_board || "")}/pulses/${esc(r.monday_item_id)}" target="_blank" rel="noopener">#${esc(r.monday_item_id)} &#8599;</a>.` : r.ghl ? "Added to the client's GHL contact." :
       (a.kind === "task" ? r.connected.monday : r.connected.ghl) ? "Saved here; the CRM write didn't go through (see the server log)."
       : `Saved here. This demo isn't connected to ${a.kind === "task" ? "Monday" : "GHL"}; in a real setup it would be ${a.kind === "task" ? "created there" : "added to the client's contact"} now.`;
     card.innerHTML = `<span class="kind">${a.kind === "task" ? "Task" : "Note"} saved</span><p style="margin:6px 0 0">${a.assignee ? `<b>${esc(a.assignee)}</b>: ` : ""}${esc(a.text)}</p><p class="flash">${where}</p>`;
@@ -1307,15 +1307,15 @@ function riskChart(list, w = 120, h = 28, big = false) {
 const clientCalls = id => calls.filter(c => c.client_id === id && !alt(c)).reverse();  // oldest first, same tie order as Today
 function allOpenCsv(list) {
   const rows = list.flatMap(c => c.open.map(a => [c.id, c.client, a.owner, a.person, a.task, a.due, "no"]));
-  download("open-follow-ups.csv", [CSV_HEAD, ...rows].map(r => r.map(csvCell).join(",")).join("\n"));
+  download("open-action-items.csv", [CSV_HEAD, ...rows].map(r => r.map(csvCell).join(",")).join("\n"));
 }
 function renderClients() {
   const rows = clientsList.map(c => ({c, list: clientCalls(c.id)}));
-  $("#clientsBody").innerHTML = `<table class="tbl"><thead><tr><th>Client</th><th class="wide-only">Account manager</th><th class="num wide-only">Calls</th><th class="wide-only">Risk over time</th><th>Latest call</th><th class="num">Open follow-ups</th></tr></thead><tbody>
+  $("#clientsBody").innerHTML = `<table class="tbl"><thead><tr><th>Client</th><th class="wide-only">Account manager</th><th class="num wide-only">Calls</th><th class="wide-only">Risk over time</th><th>Latest call</th><th class="num">Open action items</th></tr></thead><tbody>
     ${rows.map(({c, list}) => `<tr><td><a href="#client/${esc(c.id)}"><b>${esc(c.name)}</b></a><br><span class="muted wide-only">${esc(c.plan)}</span></td><td class="wide-only">${esc(c.account_manager)}</td>
       <td class="num wide-only">${list.length}</td><td class="wide-only">${riskChart(list)}</td><td>${list.length ? badge(list[list.length - 1].churn_risk) : '<span class="muted">no calls</span>'}</td>
       <td class="num">${list.reduce((n, x) => n + x.open.length, 0)}</td></tr>`).join("")}</tbody></table>
-    <div class="toolbar"><button type="button" class="btn ghost" id="csvAll">All open follow-ups as CSV</button></div>`;
+    <div class="toolbar"><button type="button" class="btn ghost" id="csvAll">All open action items as CSV</button></div>`;
   $("#csvAll").onclick = () => allOpenCsv(calls.filter(c => !alt(c)));
 }
 async function renderClient(id) {
@@ -1325,7 +1325,7 @@ async function renderClient(id) {
   $("#clientBody").innerHTML = `<div class="vhead"><h2>${esc(c.name)}</h2><p>${esc(c.plan)} · ${esc((c.states || []).join(", "))} · account manager ${esc(c.account_manager)} · <a href="#clients">all clients</a></p></div>
     <section class="card"><h3 class="sub">Risk of leaving, call by call</h3>${list.length ? riskChart(list, innerWidth < 640 ? 360 : 640, innerWidth < 640 ? 230 : 200, true) : '<p class="help" style="margin:0">No calls yet.</p>'}</section>
     <div class="grid">
-      <section class="card"><h3 class="sub">Open follow-ups</h3><p class="help">Across all this client's calls.</p>
+      <section class="card"><h3 class="sub">Open action items</h3><p class="help">Across all this client's calls.</p>
         ${open.map(a => `<a class="rowlink" href="#${esc(a.call.id)}"><span class="owner ${a.owner === "us" ? "o-us" : "o-client"}">${a.owner === "us" ? "We do" : "They do"}</span><span class="grow">${a.person ? `<span class="who-name">${esc(a.person)}</span>: ` : ""}${esc(a.task)}<br><span class="muted">from the ${when(a.call.created)} call · ${a.due ? "due " + esc(a.due) : "no due date"}</span></span></a>`).join("") || '<p class="help" style="margin:0">Nothing open.</p>'}
         ${open.length ? '<div class="toolbar"><button type="button" class="btn ghost" id="csvClient">These as CSV</button></div>' : ""}</section>
       <section class="card"><h3 class="sub">Calls</h3>
@@ -1346,9 +1346,9 @@ async function renderCompare(a, b) {
     return `<div class="card"><h3>${PROVIDER[r.provider] || esc(r.provider)} <span class="muted">· <a href="#${esc(r.id)}">${esc(r.id)}</a> · ${(r.latency_ms / 1000).toFixed(1)} s</span></h3>
       <p><span class="${differ(r => Math.round(r.insight.churn_risk * 20))}">${badge(i.churn_risk)}</span> · <span class="${differ(r => r.insight.sentiment)}">${esc(i.sentiment)}</span></p>
       <p class="summary" style="margin:8px 0">${esc(i.summary)}</p>
-      <p class="muted">Quotes found <b>${found}/${r.checks.length}</b> · alerts <b>${r.alerts.length}</b> · follow-ups <b>${i.action_items.length}</b></p>
+      <p class="muted">Quotes found <b>${found}/${r.checks.length}</b> · alerts <b>${r.alerts.length}</b> · action items <b>${i.action_items.length}</b></p>
       <h3 class="sub">Alerts</h3>${r.alerts.map(alertHtml).join("") || '<p class="help">None.</p>'}
-      <h3 class="sub">Follow-ups</h3>${i.action_items.map(a => `<div class="todo"><span class="owner ${a.owner === "us" ? "o-us" : "o-client"}">${a.owner === "us" ? "We do" : "They do"}</span><span>${person(r, a) ? `<span class="who-name">${esc(person(r, a))}</span>: ` : ""}${esc(a.task)}${a.due ? ` <span class="due">· ${esc(a.due)}</span>` : ""}</span></div>`).join("") || '<p class="help">None.</p>'}</div>`; };
+      <h3 class="sub">Action items</h3>${i.action_items.map(a => `<div class="todo"><span class="owner ${a.owner === "us" ? "o-us" : "o-client"}">${a.owner === "us" ? "We do" : "They do"}</span><span>${person(r, a) ? `<span class="who-name">${esc(person(r, a))}</span>: ` : ""}${esc(a.task)}${a.due ? ` <span class="due">· ${esc(a.due)}</span>` : ""}</span></div>`).join("") || '<p class="help">None.</p>'}</div>`; };
   $("#compareBody").innerHTML = `<div class="vhead"><h2>${esc(x.client.name)}: two models, one call</h2><p>The same masked transcript, read by each model. Highlighted values differ. Quotes are checked in code for both.</p></div>
     <div class="cmp">${col(x)}${col(y)}</div>`;
 }
@@ -1361,7 +1361,17 @@ async function renderUsage() {
   const usd = v => "$" + (v || 0).toFixed(v < 1 ? 3 : 2), days = Object.entries(u.by_day), max = Math.max(...days.map(([, v]) => v.usd), 0.001);
   const table = (title, o, label) => `<section class="card"><h3 class="sub">${title}</h3><table class="tbl"><thead><tr><th>${label}</th><th class="num">Requests</th><th class="num">Tokens in / out</th><th class="num">Cost</th></tr></thead><tbody>
     ${Object.entries(o).sort((a, b) => b[1].usd - a[1].usd).map(([k, v]) => `<tr><td>${label === "Call" && k !== "-" ? `<a href="#${esc(k)}">${esc(k)}</a>` : esc(k === "-" ? "(none)" : k === "" ? "(open mode)" : k)}</td><td class="num">${v.requests}</td><td class="num">${v.tokens_in.toLocaleString()} / ${v.tokens_out.toLocaleString()}</td><td class="num">${usd(v.usd)}</td></tr>`).join("") || '<tr><td colspan="4" class="muted">Nothing yet.</td></tr>'}</tbody></table></section>`;
-  $("#usageBody").innerHTML = `<div class="kpis"><div class="tile"><small>Today</small><b>${usd(u.today.usd)}</b> <span class="due">${u.cap ? "of " + usd(u.cap) + " cap" : "no cap"}</span>
+  const x = u.results, hrs = x.hours_saved < 1 ? `${Math.round(x.approved * x.minutes_per_call)} <span style="text-transform:none">min</span>` : `${x.hours_saved} <span style="text-transform:none">h</span>`;
+  $("#usageBody").innerHTML = `<section class="card"><h3 class="sub">Results</h3><p class="help">Counted from the calls stored here.</p>
+    <div class="kpis"><div class="tile"><small>Calls read</small><b>${x.calls}</b> <span class="due">${x.approved} approved and sent</span></div>
+      <div class="tile"><small>Action items captured</small><b>${x.action_items}</b></div>
+      <div class="tile"><small>Upsell signals found</small><b>${x.upsell}</b> <span class="due">each with a quote</span></div>
+      <div class="tile"><small>High-risk calls flagged</small><b>${x.high_risk}</b></div></div>
+    <div class="kpis"><div class="tile"><small>Time saved (estimate)</small><b>${hrs}</b> <span class="due">${x.approved} approved &times; ${x.minutes_per_call} min</span></div>
+      <div class="tile"><small>AI cost per call</small><b>${x.usd_per_call == null ? "-" : usd(x.usd_per_call)}</b> <span class="due">average</span></div></div>
+    <p class="help" style="margin-bottom:0">Time saved assumes ${x.minutes_per_call} minutes per approved call: about 10 minutes to write notes and enter them in Monday and GHL by hand, minus about 2 to check the draft. It's an estimate until it's timed on real calls; change it with <code>MINUTES_SAVED_PER_CALL</code>.</p></section>
+    <h3 class="sub">Cost</h3>
+    <div class="kpis"><div class="tile"><small>Today</small><b>${usd(u.today.usd)}</b> <span class="due">${u.cap ? "of " + usd(u.cap) + " cap" : "no cap"}</span>
       ${u.cap ? `<div class="meter"><i style="width:${Math.min(100, u.today.usd / u.cap * 100)}%;background:var(--brand)"></i></div>` : ""}</div>
       <div class="tile"><small>Requests today</small><b>${u.today.requests}</b></div>
       <div class="tile"><small>Last 14 days</small><b>${usd(days.reduce((s, [, v]) => s + v.usd, 0))}</b></div>

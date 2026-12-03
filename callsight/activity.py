@@ -35,10 +35,10 @@ def processed(r: CallResult, user: str | None, source: str) -> list[tuple[str, s
         text += f" The {kept} were sent as said (a setting)."
     out.append(("masked", text))
     out.append(("read", f"{PROVIDER.get(r.provider, r.provider)} read the masked call: risk of leaving "
-                        f"{round(i.churn_risk * 100)}%, client mood {i.sentiment}, {_n(len(i.action_items), 'follow-up')}."))
+                        f"{round(i.churn_risk * 100)}%, sentiment {i.sentiment}, {_n(len(i.action_items), 'action item')}."))
     if s := r.second_opinion:
         out.append(("second", f"That reading was borderline, so {PROVIDER.get(s['provider'], s['provider'])} read the call "
-                              f"too: risk of leaving {round(s['churn_risk'] * 100)}%, client mood {s['sentiment']}."))
+                              f"too: risk of leaving {round(s['churn_risk'] * 100)}%, sentiment {s['sentiment']}."))
     found = sum(c.found for c in r.checks)
     miss = len(r.checks) - found
     out.append(("checked", f"Code found {found} of {_n(len(r.checks), 'quote')} in the transcript."
@@ -63,10 +63,10 @@ def edited(before: CallResult, after: CallResult, user: str | None) -> list[tupl
     if a.churn_risk != b.churn_risk:
         parts.append(f"risk of leaving {round(b.churn_risk * 100)}% to {round(a.churn_risk * 100)}%")
     if a.sentiment != b.sentiment:
-        parts.append(f"client mood {b.sentiment} to {a.sentiment}")
+        parts.append(f"sentiment {b.sentiment} to {a.sentiment}")
     content = lambda i: [(x.owner, x.speaker, x.task, x.due) for x in i.action_items]
     if content(a) != content(b):
-        parts.append(f"the follow-ups ({len(b.action_items)} before, {len(a.action_items)} now)")
+        parts.append(f"the action items ({len(b.action_items)} before, {len(a.action_items)} now)")
     if parts:
         again = " It had been approved, so it's waiting for review again." if before.approved_by is not None and after.approved_by is None else ""
         out.append(("edited", f"{_who(user)} changed {', '.join(parts)}.{again}"))
@@ -83,7 +83,7 @@ def _approved(r: CallResult, user: str | None, had_item: str | None, connected: 
     if had_item:
         return f"{_who(user)} approved it again. The corrected report was added to Monday item #{had_item} as an update."
     if r.monday_item_id:
-        return f"{_who(user)} approved it. Sent to Monday as item #{r.monday_item_id}, with {_n(n, 'follow-up')} as subitems."
+        return f"{_who(user)} approved it. Sent to Monday as item #{r.monday_item_id}, with {_n(n, 'action item')} as subitems."
     if connected:
         return f"{_who(user)} approved it, but the write to Monday didn't go through. Edit and approve again to retry."
     return f"{_who(user)} approved it. Monday isn't connected on this server, so nothing was sent."
