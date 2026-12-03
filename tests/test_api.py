@@ -143,3 +143,22 @@ def test_live_recording(tmp_path, monkeypatch):
     bad = {"client_id": "C-03", "segments": json.dumps([{"start": -1, "end": 2, "text": "x"}])}
     assert c.post("/api/calls", data=bad).status_code == 422
     assert c.post("/api/calls", data={"client_id": "C-03", "segments": "[]", "transcript": "a: b"}).status_code == 422
+
+
+def test_guest_logins_cannot_change_the_shared_demo_calls(tmp_path, monkeypatch):
+    from callsight import pipeline
+    monkeypatch.setattr(api, "conn", store.connect(str(tmp_path / "t.db")))
+    monkeypatch.setattr(redact, "redact", lambda segs, **kw: segs)
+    monkeypatch.setattr(ask, "embed", fake_embed)
+    monkeypatch.setitem(extract.PROVIDERS, "claude", lambda segs, client: insight())
+    monkeypatch.setenv("DEMO_USER", "u"); monkeypatch.setenv("DEMO_PASS", "p"); monkeypatch.setenv("EXTRA_LOGINS", "g:q")
+    api._fails.clear(); api._hits.clear()
+    pipeline.process("CALL-DEMO", "C-03", api.conn, text="AM: we're looking at other vendors", provider="claude", write_out=False)
+    c = TestClient(api.app, base_url="https://testserver")
+    assert c.post("/api/login", json={"username": "g", "password": "q"}).status_code == 200
+    assert c.get("/api/calls/CALL-DEMO").status_code == 200  # guests can look
+    assert c.post("/api/calls/CALL-DEMO/approve").status_code == 403
+    assert c.patch("/api/calls/CALL-DEMO", json={"summary": "changed"}).status_code == 403
+    assert store.get(api.conn, "CALL-DEMO").approved_by is None
+    own = c.post("/api/calls", data={"client_id": "C-03", "provider": "claude", "transcript": "AM: I'll call you back by Friday"}).json()["id"]
+    assert c.post(f"/api/calls/{own}/approve").status_code == 200  # their own call: the whole flow
