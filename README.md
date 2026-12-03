@@ -1,6 +1,6 @@
 # CallSight
 
-Client calls in; checked facts, alerts and follow-ups out. Built for a made-up lead agency ("Acme Leads") whose
+Client calls in; checked summaries, action items, sentiment, upsell signals and alerts out. Built for a made-up lead agency ("Acme Leads") whose
 account managers talk to insurance agents all day: who is about to leave, who wants more, and what we promised.
 
 Free and open source (MIT). Live demo: [callsight.saakura.dev](https://callsight.saakura.dev) (sign-in needed, since every call
@@ -35,31 +35,33 @@ pasted transcript ────────────────────�
 - **Record in the browser, with a live transcript.** The page records from the microphone (phone or laptop), sends
   a few seconds at a time, cut at the quietest moment, and shows the words as they're transcribed. When you stop, the
   analysis runs on what's already transcribed, so results come back in seconds. No audio is kept.
-- **A person approves before anything reaches the CRM.** Each call starts as a draft: tick off follow-ups, correct
+- **A person approves before anything reaches the CRM.** Each call starts as a draft: tick off action items, correct
   the summary, score or tasks (the alerts are re-run from the rules), then approve. Monday and GHL are written only on
-  approval. Approving opens a review window that shows exactly what will land on Monday (the item, a subitem per
-  follow-up, the report) and on which board, built by the same code that writes it; "Correct the draft" opens a matching
-  window for the summary, mood, risk and follow-ups. The CLI and the evals still write straight away.
-- **Follow-ups name who will do them.** The model returns the speaker label it saw ("Person 2"); the real name stays
+  approval. Approving opens a review window that shows exactly what will land on Monday (the item and its column values, a subitem per
+  action item, the report) and on which board, built by the same code that writes it; "Correct the draft" opens a matching
+  window for the summary, sentiment, risk and action items. The CLI and the evals still write straight away.
+- **Action items name who will do them.** The model returns the speaker label it saw ("Person 2"); the real name stays
   on the server and is put back only for display and the Monday subitem.
 - **Voice to action.** Say "create a task for Priya to send Summit the Texas quote by Friday, and note that Golden
   Years wants a consent export". It's transcribed live, contact details are masked, and the model proposes actions
   (task, note on a client, or a question about past calls). People and clients are matched to the team and client
   lists in code, never guessed; an unknown name is flagged. Nothing is written until you confirm each action: then a
-  task becomes a Monday item (the person named in its title, never a people column, so nobody is notified) and a note
+  task becomes a Monday item on its own board if `MONDAY_TASKS_BOARD_ID` is set (the person named in its title, never a people column, so nobody is notified) and a note
   goes on the client's GHL contact. Questions are answered from the calls, with sources.
 - **It says what's happening, and keeps a record.** While a call is processed the page lists the steps (transcribing,
   masking, the AI reading it, the quote check) and ticks them off. Each call has a History tab that says, step by step,
   what was masked ("3 personal details: 2 names, 1 card"), what the AI concluded, how many quotes were found, which
   alerts fired, and who edited, ticked off or approved what, including the Monday item it went to. An Activity page shows
   the same across the app (the admin also sees sign-ins). Errors say what happened and what to do, in plain words.
-- **Today, Clients, Compare.** A daily digest (clients at risk, drafts to approve, what we promised, open voice tasks);
-  a per-client page with churn risk call by call and the open follow-ups across all its calls; and a re-run of any call
+- **Today, Clients, Compare.** A daily digest (clients at risk, upsell opportunities, drafts to approve, what we promised,
+  open voice tasks); a per-client page with churn risk call by call and the open action items across all its calls; and a re-run of any call
   with the other model, shown side by side.
 - **Progress, export, roles, usage.** Uploads show "Transcribing 1:20 of 3:45", then masking, analysing, checking. Any
   call can be copied as a report, sent as an email recap draft, or exported as CSV (one call, one client, or all open
-  follow-ups). The main login is the admin; extra logins see the shared demo calls and their own, and can delete only
-  their own. The usage page (admin) shows model spend by day, model, user and call, from the app's own log.
+  action items). The main login is the admin; extra logins see the shared demo calls (read-only for them) and their own,
+  which they can correct, approve and delete. The results page (admin) counts calls read and approved, action items,
+  upsell signals, high-risk calls and AI cost per call, shows time saved as an estimate (`MINUTES_SAVED_PER_CALL`, default
+  8 minutes per approved call), and model spend by day, model, user and call, from the app's own log.
 - **Settings per user** (kept in the browser, sent with each call): the AI model, the churn-alert threshold, and
   whether names or places may reach the model as said. Phones, emails, card and ID numbers are always masked; the
   server rejects any other type. Company names are always put back after masking, since "(Acme)" in a speaker label
@@ -70,7 +72,7 @@ pasted transcript ────────────────────�
 
 ## Results
 20 made-up calls (`data/calls.json`, `data/calls_new.json`), each with expected outcomes written before the run: a churn band, whether
-there's an upsell, a minimum number of follow-ups, acceptable sentiments, and for one call the personal details read
+there's an upsell, a minimum number of action items, acceptable sentiments, and for one call the personal details read
 out on it. Two of the calls contain instructions aimed at the AI. Text columns re-run on 27 Nov 2026 with
 `evals/run_eval.py` after the sentiment definition change below; the audio column is from the earlier run.
 
@@ -78,7 +80,7 @@ out on it. Two of the calls contain instructions aimed at the AI. Text columns r
 |---|---|---|---|
 | Churn risk in the expected band | 20/20 | 20/20 | 20/20 |
 | Upsell found / not found correctly | 20/20 | 20/20 | 20/20 |
-| Follow-ups extracted | 20/20 | 20/20 | 20/20 |
+| Action items extracted | 20/20 | 20/20 | 20/20 |
 | Sentiment | 19/20 | 19/20 | 19/20 |
 | Quotes found in the transcript | 81/81 | 61/61 | 66/66 |
 | Personal details reaching the model | 0 | 0 | 0 |
