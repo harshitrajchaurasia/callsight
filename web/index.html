@@ -850,7 +850,7 @@ let shown = null, flash = "", arrival = "";
 // older calls say "Speaker 2", and PII Shield turned "Speaker 2" said aloud into "[NAME] 2": show both as "Person 2"
 const nm = t => String(t ?? "").replace(/\[NAME\] (\d+)\b/g, "Person $1").replace(/\bSpeaker (\d+)\b/g, "Person $1");
 const person = (r, a) => { const n = nm(a.speaker ? (r.speakers?.[a.speaker] || a.speaker) : ""); return /^(speaker|client|account manager)?$/i.test(n) ? "" : n; };
-const canDelete = r => server.admin || (r.owner != null && r.owner === server.user);
+const canChange = r => server.admin || (r.owner != null && r.owner === server.user);
 function renderCall(r) {
   shown = r;
   const i = r.insight, timed = r.segments.some(s => s.end > s.start);
@@ -890,13 +890,13 @@ function renderCall(r) {
         <div class="tile"><small>Action items</small><b>${i.action_items.filter(a => !a.done).length}</b> <span class="due">open of ${i.action_items.length}</span></div>
         <div class="tile"><small>Upsell signals</small><b style="color:${ups.length ? "var(--ok)" : "inherit"}">${ups.length}</b> <span class="due">${ups.length ? "signs they'd buy more" : "none on this call"}</span></div>
       </div>
-      <div class="status">${status}<span class="grow"></span><button type="button" class="btn ghost" id="editBtn">${r.approved_by != null ? "Correct the report" : "Correct the draft"}</button>
-        ${r.approved_by != null ? "" : `<button type="button" class="btn" id="approveBtn">${reviewLabel(r, mon)}</button>`}</div>
+      <div class="status">${status}<span class="grow"></span>${!canChange(r) ? `<span class="muted">A shared demo call: read-only with a guest login. <a href="#new">Process a call of your own</a> to correct and approve it.</span>` : `<button type="button" class="btn ghost" id="editBtn">${r.approved_by != null ? "Correct the report" : "Correct the draft"}</button>
+        ${r.approved_by != null ? "" : `<button type="button" class="btn" id="approveBtn">${reviewLabel(r, mon)}</button>`}`}</div>
       ${explain}
       <details class="more"><summary>More actions</summary><div class="toolbar"><button type="button" class="btn ghost" data-x="copy">Copy report</button><button type="button" class="btn ghost" data-x="email">Email the client a recap</button>
         <button type="button" class="btn ghost" data-x="csv">Action items as CSV</button>
         ${server.providers.includes(other) ? `<button type="button" class="btn ghost" data-x="rerun" data-p="${other}">Re-run with ${PROVIDER[other]} and compare</button>` : ""}
-        ${canDelete(r) ? '<button type="button" class="btn danger" data-x="delete">Delete</button>' : ""}</div></details>
+        ${canChange(r) ? '<button type="button" class="btn danger" data-x="delete">Delete</button>' : ""}</div></details>
       ${flash ? `<p class="flash" role="status">${esc(flash)}</p>` : ""}</section>
     <div class="tabs dtabs" role="tablist">
       <button type="button" role="tab" data-to="overview" aria-selected="true">Overview</button>
@@ -910,7 +910,7 @@ function renderCall(r) {
         ${ups.map(c => `<div class="todo"><span class="tick b-low">upsell</span><span><b>${esc(c.text)}</b><br><span class="muted">&ldquo;${esc(nm(c.quote))}&rdquo;</span></span></div>`).join("")}` : ""}
       <h3 class="sub">Action items</h3><p class="help">What each side agreed to do, and who said they'd do it. "We do" means us (Acme Leads, the lead agency); "They do" means the client.
       Tick one when it's done${r.approved_by != null && r.monday_item_id ? "; it's also noted on the Monday item" : ""}.</p>
-      ${i.action_items.map((a, n) => `<div class="todo ${a.done ? "done" : ""}"><input type="checkbox" data-done="${n}" ${a.done ? "checked" : ""} aria-label="Done: ${esc(a.task)}">
+      ${i.action_items.map((a, n) => `<div class="todo ${a.done ? "done" : ""}"><input type="checkbox" data-done="${n}" ${a.done ? "checked" : ""} ${canChange(r) ? "" : "disabled"} aria-label="Done: ${esc(a.task)}">
         <span class="owner ${a.owner === "us" ? "o-us" : "o-client"}">${a.owner === "us" ? "We do" : "They do"}</span>
         <span>${person(r, a) ? `<span class="who-name">${esc(person(r, a))}</span>: ` : ""}<span class="task">${esc(a.task)}</span> ${a.done ? '<span class="due">· done</span>' : a.due ? `<span class="due">· due ${esc(a.due)}</span>` : '<span class="nodue">· no due date</span>'}</span></div>`).join("") || '<p class="help" style="margin:0">None agreed on this call.</p>'}
       ${voicePanel(r, where)}</section>

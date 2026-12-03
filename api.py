@@ -152,6 +152,15 @@ def _can_see(r, user: str) -> bool:
     return _admin(user) or r.owner in (None, user)
 
 
+def _can_change(r, user: str) -> bool:
+    """Correcting, ticking, approving and deleting: the admin, or the member whose call it is. The shared demo calls are
+    read-only for members, so a guest login can't send them to Monday/GHL or use them up before a demo."""
+    return _admin(user) or (r.owner is not None and r.owner == user)
+
+
+READ_ONLY = "The demo calls are read-only for guest logins. Process a call of your own to correct and approve it."
+
+
 def _get(call_id: str, user: str):
     if not (r := store.get(conn, call_id)) or not _can_see(r, user):
         raise HTTPException(404, "no such call")
@@ -262,7 +271,7 @@ def call(call_id: str, user: str = Depends(require_session)):
 @app.delete("/api/calls/{call_id}", dependencies=api)
 def delete_call(call_id: str, user: str = Depends(require_session)):
     r = _get(call_id, user)
-    if not (_admin(user) or (r.owner is not None and r.owner == user)):
+    if not _can_change(r, user):
         raise HTTPException(403, "only the person who processed this call (or an admin) can delete it")
     store.delete(conn, call_id)
     log.info("delete user=%s id=%s", user, call_id)
@@ -404,6 +413,8 @@ async def edit_call(call_id: str, body: Edit, user: str = Depends(require_sessio
     if any(len(a.task) > 300 or len(a.quote) > 500 or len(a.due or "") > 80 or len(a.speaker or "") > 80 for a in body.action_items or []):
         raise HTTPException(422, "an action item is too long")
     r = _get(call_id, user)
+    if not _can_change(r, user):
+        raise HTTPException(403, READ_ONLY)
     before = r.model_copy(deep=True)  # edit() changes r in place
     r = await run_in_threadpool(pipeline.edit, conn, r, user, **body.model_dump(exclude_none=True, exclude={"action_items"}),
                                 action_items=body.action_items)
@@ -416,6 +427,8 @@ async def edit_call(call_id: str, body: Edit, user: str = Depends(require_sessio
 @app.post("/api/calls/{call_id}/approve", dependencies=api)
 async def approve_call(call_id: str, user: str = Depends(require_session)):
     r = _get(call_id, user)
+    if not _can_change(r, user):
+        raise HTTPException(403, READ_ONLY)
     had_item = r.monday_item_id
     r = await run_in_threadpool(pipeline.approve, conn, r, user)
     log.info("approve user=%s id=%s monday=%s", user, call_id, r.monday_item_id)
