@@ -861,7 +861,7 @@ function renderCall(r) {
   const speakers = [...new Set(r.segments.map(base))];
   const unmasked = (r.unmasked || []).map(k => KEEP[k] || k.toLowerCase());
   const missing = r.checks.filter(c => !c.found).length;
-  const by = u => u ? ` by <b>${esc(u)}</b>` : "";
+  const by = u => u ? ` by <b>${esc(me(u))}</b>` : "";
   const other = r.provider === "claude" ? "grok" : "claude";
   const mon = server.monday_board, item = r.monday_item_id && mon ? `${mon}/pulses/${r.monday_item_id}` : "";
   const status = r.approved_by != null
@@ -972,14 +972,18 @@ const KINDNAME = {processed: ["Sent in"], masked: ["Masked"], read: ["AI read it
   alerts: ["Alerts"], waiting: ["Draft ready"], edited: ["Edited"], ticked: ["Follow-up"], approved: ["Approved", "ok"], rerun: ["Re-run"],
   deleted: ["Deleted", "bad"], failed: ["Failed", "bad"], login: ["Signed in"], voice: ["Voice"], ask: ["Question"]};
 const kindTag = k => { const [n, c] = KINDNAME[k] || [k]; return `<span class="k ${c || ""}">${esc(n)}</span>`; };
+// Your own actions read "you" instead of your login name (events start with the actor's login).
+const me = u => u && u === server.user ? "you" : u;
+const yours = e => !e.user || e.user !== server.user || !e.text.startsWith(e.user) ? e.text
+  : e.text.startsWith(e.user + "'s ") ? "Your" + e.text.slice(e.user.length + 2) : "You" + e.text.slice(e.user.length);
 const clock = t => new Date(t * 1000).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"});
 function historyHtml(r) {
   const h = (r.history || []).slice().reverse();  // oldest first: it reads as the call's story
   const intro = '<p class="help">What happened to this call, oldest first: processing, edits, ticked follow-ups and approvals.</p>';
-  if (h.length) return intro + `<ol class="hist">${h.map(e => `<li><time datetime="${new Date(e.ts * 1000).toISOString()}">${day(e.ts)}, ${clock(e.ts)}</time><span>${kindTag(e.kind)}${esc(plain(e.text))}</span></li>`).join("")}</ol>`;
+  if (h.length) return intro + `<ol class="hist">${h.map(e => `<li><time datetime="${new Date(e.ts * 1000).toISOString()}">${day(e.ts)}, ${clock(e.ts)}</time><span>${kindTag(e.kind)}${esc(plain(yours(e)))}</span></li>`).join("")}</ol>`;
   const old = [[r.created, "processed", `Processed and read by ${PROVIDER[r.provider] || r.provider}.`],
-    ...(r.edited_by != null ? [[null, "edited", `Edited by ${r.edited_by || "someone"}.`]] : []),
-    ...(r.approved_by != null ? [[r.approved_at, "approved", `Approved by ${r.approved_by || "someone"}${r.monday_item_id ? ` and sent to Monday as item #${r.monday_item_id}` : ""}.`]] : [])];
+    ...(r.edited_by != null ? [[null, "edited", `Edited by ${me(r.edited_by) || "someone"}.`]] : []),
+    ...(r.approved_by != null ? [[r.approved_at, "approved", `Approved by ${me(r.approved_by) || "someone"}${r.monday_item_id ? ` and sent to Monday as item #${r.monday_item_id}` : ""}.`]] : [])];
   return intro
     + `<ol class="hist">${old.map(([t, k, x]) => `<li><time>${t ? `${day(t)}, ${clock(t)}` : ""}</time><span>${kindTag(k)}${esc(x)}</span></li>`).join("")}</ol>`;
 }
@@ -1002,7 +1006,7 @@ function drawActivity() {
     last = d;
     const link = e.call_id && ids.has(e.call_id) ? ` <a href="#${esc(e.call_id)}">${esc(e.call_id)}</a>` : e.call_id ? ` <span class="muted">${esc(e.call_id)}</span>` : "";
     const more = e.kind === "processed" && got[e.call_id] ? ` ${esc(got[e.call_id])} <span class="muted">(each step is in the call's History tab)</span>` : "";
-    return `${head}<ol class="hist"><li><time>${clock(e.ts)}</time><span>${kindTag(e.kind)}${esc(plain(e.text))}${more}${link}</span></li></ol>`;
+    return `${head}<ol class="hist"><li><time>${clock(e.ts)}</time><span>${kindTag(e.kind)}${esc(plain(yours(e)))}${more}${link}</span></li></ol>`;
   }).join("") || `<p class="empty-line">${activityRows.length ? "Nothing of this kind since 28 Nov 2026, when this log started. Older calls have their story in their own History tab. From now on each call processed, corrected, ticked off or sent, each voice task and each question shows up here." : "Nothing has happened yet. Process a call or say a task, and each step will show up here."}</p>`;
 }
 $("#actFilters").onclick = e => { const b = e.target.closest("[data-af]"); if (!b) return; actFilter = b.dataset.af;

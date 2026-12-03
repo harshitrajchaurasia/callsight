@@ -74,7 +74,7 @@ def risk_level(r: CallResult) -> str:
     return "High" if r.insight.churn_risk >= line else "Medium" if r.insight.churn_risk >= line / 2 else "Low"
 
 
-# Board columns CallSight fills, matched by title: create them once with `python -m callsight.monday_setup`. A board
+# Board columns CallSight fills, matched by title: create them once with `python tools/monday_setup.py`. A board
 # without them still gets the item, subitems and report. Never a people column: nobody on the board is assigned.
 def columns(r: CallResult) -> dict[str, object]:
     i = r.insight
