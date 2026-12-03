@@ -3,7 +3,7 @@ import pytest
 
 import numpy as np
 
-from callsight import ask, extract, pipeline, redact, rules, store, stt
+from callsight import ask, extract, pipeline, redact, rules, sinks, store, stt
 from callsight.config import CLIENTS
 from callsight.models import ActionItem, Insight, Segment, Signal
 
@@ -287,3 +287,12 @@ def test_setup_script_creates_exactly_the_columns_the_app_fills():
     r = pipeline.process("CALL-S", "C-03", store.connect(":memory:"), text="AM: hi", provider="claude", redact_fn=lambda s: s,
                          embed_fn=fake_embed, analyze_fn=lambda *a: insight())
     assert [t for t, _, _ in setup.COLUMNS] and {t for t, _, _ in setup.COLUMNS} == set(sinks.columns(r))
+
+
+def test_tasks_board_link_swaps_only_the_board_id(monkeypatch):
+    monkeypatch.setenv("MONDAY_API_TOKEN", "t"); monkeypatch.setenv("MONDAY_CALLS_BOARD_ID", "111")
+    monkeypatch.setenv("MONDAY_BOARD_URL", "https://x.monday.com/boards/111")
+    monkeypatch.delenv("MONDAY_TASKS_BOARD_ID", raising=False)
+    assert sinks.tasks_board_url() == "https://x.monday.com/boards/111"
+    monkeypatch.setenv("MONDAY_TASKS_BOARD_ID", "222")
+    assert sinks.tasks_board_url() == "https://x.monday.com/boards/222"

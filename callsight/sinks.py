@@ -53,7 +53,7 @@ def report(r: CallResult) -> list[str]:
 
 def plain(alert: str) -> str:
     """Alerts are stored in the rules' words; people read "risk of leaving", not "churn" (and no "signal(s)")."""
-    alert = re.sub(r"\b1 (signal|point)\(s\)", r"1 \1", alert).replace("(s)", "s")
+    alert = re.sub(r"\b1 (signal|point)\(s\)", r"1 \1", alert).replace("(s)", "s").replace("follow-ups", "action items")
     return (alert.replace("Churn risk", "Risk of leaving").replace("churn risk", "risk of leaving")
             .replace("scores churn", "scores the risk of leaving").replace("quoted churn reasons", "quoted reasons for leaving"))
 
@@ -195,6 +195,12 @@ def monday_columns(r: CallResult, *, post=requests.post) -> bool:
 def board_url() -> str | None:
     """Link to the board for people (MONDAY_BOARD_URL, e.g. https://acct.monday.com/boards/123), if Monday is on."""
     return os.getenv("MONDAY_BOARD_URL") if os.getenv("MONDAY_API_TOKEN") and os.getenv("MONDAY_CALLS_BOARD_ID") else None
+
+
+def tasks_board_url() -> str | None:
+    """Link to the voice tasks board: MONDAY_TASKS_BOARD_ID in place of the calls board's id in MONDAY_BOARD_URL."""
+    url, calls, tasks = board_url(), os.getenv("MONDAY_CALLS_BOARD_ID"), os.getenv("MONDAY_TASKS_BOARD_ID")
+    return url.replace(f"/boards/{calls}", f"/boards/{tasks}") if url and tasks else url
 
 
 def to_monday(r: CallResult, *, post=requests.post) -> str | None:

@@ -27,7 +27,7 @@ def alerts(insight: Insight, checks: list[Check], client: Client, segments: list
     if upsell:
         out.append(f"Upsell: {len(upsell)} signal{'s' * (len(upsell) != 1)}, {client.account_manager} to follow up with an offer")
     if any(a.owner == "us" and not a.due for a in insight.action_items):
-        out.append("Our follow-ups without a due date: set one in Monday")
+        out.append("Our action items without a due date: set one in Monday")
     if missing := sum(not c.found for c in checks):
         out.append(f"{missing} point{'s' * (missing != 1)} had no matching quote in the transcript: shown as unverified")
     return out
