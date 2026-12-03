@@ -1,3 +1,4 @@
+import json
 import pytest
 
 import numpy as np
@@ -249,3 +250,40 @@ def test_churn_alert_threshold_can_be_set_per_call():
     client = next(iter(CLIENTS.values()))
     assert not any(a.startswith("Churn risk 50%") for a in rules.alerts(i, [], client))
     assert any(a.startswith("Churn risk 50%") for a in rules.alerts(i, [], client, churn_min=0.4))
+
+
+def test_monday_columns_fill_what_the_board_has_and_follow_corrections(tmp_path, monkeypatch):
+    from callsight import sinks
+    sent, cols = [], [{"id": "s1", "title": "Sentiment"}, {"id": "r1", "title": "Risk"}, {"id": "n1", "title": "Action items"}]
+    def post(url, **kw):
+        sent.append(kw["json"])
+        if "subscribers" in kw["json"]["query"]:
+            return Resp({"data": {"boards": [{"subscribers": [{"id": "1"}], "columns": cols}]}})
+        return Resp({"data": {"x": {"id": 42}}})
+    monkeypatch.setenv("MONDAY_API_TOKEN", "t"); monkeypatch.setenv("MONDAY_CALLS_BOARD_ID", "1")
+    monkeypatch.setenv("MONDAY_ALLOWED_SUBSCRIBERS", "1")
+    r = pipeline.process("CALL-C", "C-03", store.connect(str(tmp_path / "t.db")), text="\n".join(f"{s.speaker}: {s.text}" for s in SEGS),
+                         provider="claude", redact_fn=lambda s: s, embed_fn=fake_embed, analyze_fn=lambda *a: insight())
+    assert sinks.risk_level(r) == "High" and sinks.columns(r)["Sentiment"] == {"label": "Frustrated"}
+    assert sinks.to_monday(r, post=post) == "42"
+    item = next(j for j in sent if "create_item" in j["query"])
+    assert json.loads(item["variables"]["cols"]) == {"s1": {"label": "Frustrated"}, "r1": {"label": "High"}, "n1": 1}
+    assert [t for t, _ in sinks.preview(r)["columns"]] == ["Sentiment", "Risk", "Action items"]  # only what the board has
+    r.monday_item_id, r.insight = "42", insight(sentiment="positive", churn_risk=0.1, churn_reasons=[])
+    assert sinks.monday_columns(r, post=post)
+    change = json.loads(sent[-1]["variables"]["cols"])
+    assert change["s1"] == {"label": "Positive"} and change["r1"] == {"label": "Low"} and "risk of leaving 10%" in change["name"]
+    cols.clear()  # a board without the columns: the item is still created, with no column values
+    assert sinks.to_monday(r, post=post) == "42"
+    assert [j for j in sent if "create_item" in j["query"]][-1]["variables"]["cols"] == "{}"
+
+
+def test_setup_script_creates_exactly_the_columns_the_app_fills():
+    import importlib.util
+    from pathlib import Path
+    from callsight import sinks
+    spec = importlib.util.spec_from_file_location("monday_setup", Path(__file__).resolve().parent.parent / "tools" / "monday_setup.py")
+    setup = importlib.util.module_from_spec(spec); spec.loader.exec_module(setup)
+    r = pipeline.process("CALL-S", "C-03", store.connect(":memory:"), text="AM: hi", provider="claude", redact_fn=lambda s: s,
+                         embed_fn=fake_embed, analyze_fn=lambda *a: insight())
+    assert [t for t, _, _ in setup.COLUMNS] and {t for t, _, _ in setup.COLUMNS} == set(sinks.columns(r))

@@ -247,6 +247,7 @@ def calls(user: str = Depends(require_session)):
              "sentiment": r.insight.sentiment, "alerts": len(r.alerts), "created": r.created, "owner": r.owner,
              "approved": r.approved_by is not None, "rerun_of": r.rerun_of,
              "headline": _headline(r.insight.summary),
+             "upsell": [c.text for c in r.checks if c.kind == "upsell_signals" and c.found],
              "flags": [a.split(":")[0] for a in r.alerts if "person should" in a],
              "open": [{"owner": a.owner, "person": _person(r, a), "task": a.task, "due": a.due}
                       for a in r.insight.action_items if not a.done]}

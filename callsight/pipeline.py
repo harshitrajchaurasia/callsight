@@ -76,6 +76,7 @@ def send(conn, r: CallResult) -> CallResult:
     already exists, so the new report goes on it as an update instead of a second item."""
     if r.monday_item_id:
         sinks.monday_update(r.monday_item_id, [f"Approved again after changes by {r.approved_by or 'a user'}.", *sinks.report(r)])
+        sinks.monday_columns(r)
     elif item := sinks.to_monday(r):
         r.monday_item_id = item
     r.ghl_note = sinks.to_ghl(r)
