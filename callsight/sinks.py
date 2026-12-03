@@ -37,7 +37,7 @@ def report_parts(r: CallResult) -> dict:
     def where(at: float | None) -> str:
         return "" if at is None else f"{int(at) // 60:02d}:{int(at) % 60:02d}" if timed else f"line {int(at) + 1}"
     i = r.insight
-    return {"summary": i.summary, "scores": f"Client mood {i.sentiment}, risk of leaving {i.churn_risk:.0%}",
+    return {"summary": i.summary, "scores": f"Sentiment {i.sentiment}, risk of leaving {i.churn_risk:.0%}",
             "alerts": [plain(a) for a in r.alerts],
             "points": [{"kind": KIND.get(c.kind, c.kind.replace("_", " ")), "text": c.text, "where": where(c.at), "found": c.found}
                        for c in r.checks]}
@@ -52,13 +52,14 @@ def report(r: CallResult) -> list[str]:
 
 
 def plain(alert: str) -> str:
-    """Alerts are stored in the rules' words; people read "risk of leaving", not "churn"."""
+    """Alerts are stored in the rules' words; people read "risk of leaving", not "churn" (and no "signal(s)")."""
+    alert = re.sub(r"\b1 (signal|point)\(s\)", r"1 \1", alert).replace("(s)", "s")
     return (alert.replace("Churn risk", "Risk of leaving").replace("churn risk", "risk of leaving")
             .replace("scores churn", "scores the risk of leaving").replace("quoted churn reasons", "quoted reasons for leaving"))
 
 
-KIND = {"churn_reasons": "Why they might leave", "upsell_signals": "Wants more", "objections": "Complaint or concern",
-        "action_items": "Follow-up"}
+KIND = {"churn_reasons": "Why they might leave", "upsell_signals": "Upsell signal", "objections": "Complaint or concern",
+        "action_items": "Action item"}
 
 
 def item_name(r: CallResult) -> str:

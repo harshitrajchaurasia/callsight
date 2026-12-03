@@ -390,7 +390,7 @@ a, button, select, input, textarea, summary { -webkit-tap-highlight-color:transp
           <div class="chips" id="callFilters" role="group" aria-label="Show">
             <button type="button" data-f="all" aria-pressed="true">All</button><button type="button" data-f="draft" aria-pressed="false">Waiting for review</button>
             <button type="button" data-f="approved" aria-pressed="false">Approved</button><button type="button" data-f="flag" aria-pressed="false">Needs a person</button>
-            <button type="button" data-f="high" aria-pressed="false">Likely to leave</button></div></div>
+            <button type="button" data-f="high" aria-pressed="false">Likely to leave</button><button type="button" data-f="upsell" aria-pressed="false">Upsell signals</button></div></div>
         <div id="calls"></div>
         <p class="help" style="margin:14px 0 0"><b>Risk of leaving</b> is the AI's estimate of how likely the client is to stop buying, from what was said.
           <b>Waiting for review</b> means nobody has checked the AI's draft yet, so nothing has gone to Monday or the CRM.
@@ -773,14 +773,14 @@ const alt = c => c.rerun_of || /-AUDIO$/.test(c.id);
 async function loadCalls() { calls = await api("/api/calls"); if (!$("[data-view=calls]").hidden) drawCalls(); }
 let callFilter = "all";
 function setFilter(f) { callFilter = f; $$("#callFilters button").forEach(b => b.setAttribute("aria-pressed", b.dataset.f === f)); }
-const TESTS = {all: () => true, draft: c => !c.approved, approved: c => c.approved, flag: c => c.flags.length, high: c => c.churn_risk >= .6};
+const TESTS = {all: () => true, draft: c => !c.approved, approved: c => c.approved, flag: c => c.flags.length, high: c => c.churn_risk >= .6, upsell: c => c.upsell.length};
 const stateChip = c => c.flags.length ? '<span class="state st-flag">Needs a person</span>' : c.approved ? '<span class="state st-ok">Approved</span>' : '<span class="state st-draft">Waiting for review</span>';
 function drawCalls() {
   const q = $("#filter").value.trim().toLowerCase();
   const shown = calls.filter(c => TESTS[callFilter](c) && (!q || c.client.toLowerCase().includes(q) || c.id.toLowerCase().includes(q)));
   $("#ncalls").textContent = `${shown.length} of ${calls.length}`;
   $("#calls").innerHTML = shown.map(c => `<a class="callrow" href="#${esc(c.id)}"><span><b>${esc(c.client)}</b>${c.rerun_of ? '<span class="tag">re-run</span>' : /-AUDIO$/.test(c.id) ? '<span class="tag">from the recording</span>' : ""}
-      ${c.headline ? `<span class="about">${esc(c.headline)}</span>` : ""}<span class="muted">${when(c.created)} · client mood ${esc(c.sentiment)}${c.alerts ? ` · ${c.alerts} alert${c.alerts === 1 ? "" : "s"}` : ""}</span></span>
+      ${c.headline ? `<span class="about">${esc(c.headline)}</span>` : ""}<span class="muted">${when(c.created)} · sentiment ${esc(c.sentiment)}${c.upsell.length ? ` · ${c.upsell.length} upsell signal${c.upsell.length === 1 ? "" : "s"}` : ""}${c.alerts ? ` · ${c.alerts} alert${c.alerts === 1 ? "" : "s"}` : ""}</span></span>
       <span class="tags">${["draft", "approved"].includes(callFilter) ? "" : stateChip(c)}${badge(c.churn_risk)}</span></a>`).join("")
     || `<p class="empty-line">${calls.length ? "No calls match." : "No calls yet. Use New call to process one."}</p>`;
 }
@@ -825,7 +825,7 @@ $("#callForm").onsubmit = async e => {
 
 // --- one call ----------------------------------------------------------------------------------------------------
 // stored alerts say "churn"; show plain words (the rules and saved calls keep their wording)
-const plain = t => t.replace(/\bChurn risk\b/g, "Risk of leaving").replace(/\bchurn risk\b/g, "risk of leaving").replace(/\bscores churn\b/g, "scores the risk of leaving").replace(/quoted churn reasons/g, "quoted reasons for leaving").replace(/: set one in Monday$/, ": give them a date with Edit, or on Monday once it's approved");
+const plain = t => t.replace(/\b1 (signal|point)\(s\)/g, "1 $1").replace(/\(s\)/g, "s").replace(/\bChurn risk\b/g, "Risk of leaving").replace(/\bchurn risk\b/g, "risk of leaving").replace(/\bscores churn\b/g, "scores the risk of leaving").replace(/quoted churn reasons/g, "quoted reasons for leaving").replace(/: set one in Monday$/, ": give them a date with Correct the draft, or on Monday once it's approved");
 function alertHtml(a) {
   const [cls, ic] = /^Churn risk \d+%:/.test(a) ? ["a-bad", "warn"] : /person should check/.test(a) ? ["a-warn", "warn"]
     : /^Upsell/.test(a) ? ["a-ok", "up"] : ["a-info", "info"];
@@ -856,6 +856,7 @@ function renderCall(r) {
   const i = r.insight, timed = r.segments.some(s => s.end > s.start);
   const where = at => timed ? mmss(at) : "line " + (Number(at) + 1);
   const [rl, , rc] = risk(i.churn_risk), pct = Math.round(i.churn_risk * 100);
+  const ups = r.checks.filter(c => c.kind === "upsell_signals" && c.found);  // as the alert rule counts them
   const base = s => s.speaker.split(" (")[0];
   const speakers = [...new Set(r.segments.map(base))];
   const unmasked = (r.unmasked || []).map(k => KEEP[k] || k.toLowerCase());
@@ -880,20 +881,20 @@ function renderCall(r) {
       <blockquote>&ldquo;${esc(nm(c.quote))}&rdquo;</blockquote></div>`).join("");
   $("#detail").innerHTML = `<a class="back" href="#calls">&larr; All calls</a>
     <section class="card"><div class="dhead"><h2><a href="#client/${esc(r.client_id)}" style="color:inherit;text-decoration:none">${esc(r.client.name)}</a></h2>
-      <span>${esc(r.id)} · ${day(r.created)} · ${esc(r.client.plan)} · account manager ${esc(r.client.account_manager)}</span></div>
+      <span>${esc(r.id)} · ${day(r.created)} · ${esc(r.client.plan)} · account manager ${esc(r.client.account_manager)} · <span title="The AI model that read the masked call, and how long the whole analysis took">read by ${PROVIDER[r.provider] || esc(r.provider)} in ${Math.round(r.latency_ms / 1000)} s</span></span></div>
       ${r.rerun_of ? `<p class="help" style="margin:8px 0 0">A re-run of <a href="#${esc(r.rerun_of)}">${esc(r.rerun_of)}</a> with ${PROVIDER[r.provider] || esc(r.provider)}. <a href="#compare/${esc(r.rerun_of)}/${esc(r.id)}">Compare the two</a></p>` : ""}
-      <p class="summary">${esc(i.summary)}</p>
+      <h3 class="sub" style="margin:14px 0 4px">Summary</h3><p class="summary" style="margin-top:0">${esc(i.summary)}</p>
       <div class="tiles">
         <div class="tile"><small>Risk of leaving</small><b style="color:${rc}">${pct}%</b> <span class="due">${rl}</span><div class="meter"><i style="width:${pct}%;background:${rc}"></i></div></div>
-        <div class="tile"><small>Client mood</small><b>${esc(i.sentiment)}</b>${r.second_opinion ? `<div class="due" title="A borderline reading, so the other model was asked too">2nd opinion (${esc(r.second_opinion.provider)}): ${Math.round(r.second_opinion.churn_risk * 100)}%, ${esc(r.second_opinion.sentiment)}</div>` : ""}</div>
-        <div class="tile"><small>Follow-ups</small><b>${i.action_items.filter(a => !a.done).length}</b> <span class="due">open of ${i.action_items.length}</span></div>
-        <div class="tile" title="The AI model that read the masked call, and how long the whole analysis took"><small>Analysed by AI</small><b>${PROVIDER[r.provider] || esc(r.provider)}</b> <span class="due">in ${Math.round(r.latency_ms / 1000)} s</span></div>
+        <div class="tile"><small>Sentiment</small><b>${esc(i.sentiment)}</b>${r.second_opinion ? `<div class="due" title="A borderline reading, so the other model was asked too">2nd opinion (${esc(r.second_opinion.provider)}): ${Math.round(r.second_opinion.churn_risk * 100)}%, ${esc(r.second_opinion.sentiment)}</div>` : ""}</div>
+        <div class="tile"><small>Action items</small><b>${i.action_items.filter(a => !a.done).length}</b> <span class="due">open of ${i.action_items.length}</span></div>
+        <div class="tile"><small>Upsell signals</small><b style="color:${ups.length ? "var(--ok)" : "inherit"}">${ups.length}</b> <span class="due">${ups.length ? "signs they'd buy more" : "none on this call"}</span></div>
       </div>
       <div class="status">${status}<span class="grow"></span><button type="button" class="btn ghost" id="editBtn">${r.approved_by != null ? "Correct the report" : "Correct the draft"}</button>
         ${r.approved_by != null ? "" : `<button type="button" class="btn" id="approveBtn">${reviewLabel(r, mon)}</button>`}</div>
       ${explain}
       <details class="more"><summary>More actions</summary><div class="toolbar"><button type="button" class="btn ghost" data-x="copy">Copy report</button><button type="button" class="btn ghost" data-x="email">Email the client a recap</button>
-        <button type="button" class="btn ghost" data-x="csv">Follow-ups as CSV</button>
+        <button type="button" class="btn ghost" data-x="csv">Action items as CSV</button>
         ${server.providers.includes(other) ? `<button type="button" class="btn ghost" data-x="rerun" data-p="${other}">Re-run with ${PROVIDER[other]} and compare</button>` : ""}
         ${canDelete(r) ? '<button type="button" class="btn danger" data-x="delete">Delete</button>' : ""}</div></details>
       ${flash ? `<p class="flash" role="status">${esc(flash)}</p>` : ""}</section>
@@ -903,9 +904,11 @@ function renderCall(r) {
       <button type="button" role="tab" data-to="transcript">Transcript</button>
       <button type="button" role="tab" data-to="history">History</button></div>
     <section class="card" data-dtab="overview">
-      <h3 class="sub">Alerts</h3><p class="help">Raised by rules in code, not by the AI. An alert needs a quote that was really found in the transcript.</p>
+      <h3 class="sub">Alerts</h3><p class="help">Raised by fixed rules, not by the AI. An alert needs a quote that was really found in the call.</p>
       ${r.alerts.map(alertHtml).join("") || `<div class="alert a-ok">${ICON.check}<span>No alerts: nothing on this call needs action.</span></div>`}
-      <h3 class="sub">Follow-ups</h3><p class="help">What each side agreed to do, and who said they'd do it. "We do" means us (Acme Leads, the lead agency); "They do" means the client.
+      ${ups.length ? `<h3 class="sub">Upsell signals</h3><p class="help">Signs the client would buy more, each with their own words.</p>
+        ${ups.map(c => `<div class="todo"><span class="tick b-low">upsell</span><span><b>${esc(c.text)}</b><br><span class="muted">&ldquo;${esc(nm(c.quote))}&rdquo;</span></span></div>`).join("")}` : ""}
+      <h3 class="sub">Action items</h3><p class="help">What each side agreed to do, and who said they'd do it. "We do" means us (Acme Leads, the lead agency); "They do" means the client.
       Tick one when it's done${r.approved_by != null && r.monday_item_id ? "; it's also noted on the Monday item" : ""}.</p>
       ${i.action_items.map((a, n) => `<div class="todo ${a.done ? "done" : ""}"><input type="checkbox" data-done="${n}" ${a.done ? "checked" : ""} aria-label="Done: ${esc(a.task)}">
         <span class="owner ${a.owner === "us" ? "o-us" : "o-client"}">${a.owner === "us" ? "We do" : "They do"}</span>
@@ -945,9 +948,10 @@ function reviewHtml(r, mon, item) {
     : again
     ? path + `<div class="rv-note">This call is already on Monday. Nothing new is created and the follow-ups there aren't changed: the corrected report below is added to the item as an update.</div>`
       + step(1, "The update: the corrected report", "Added to the existing item, like a comment.", update) + ghl
-    : path + step(1, "The item", "One row on the board for this call. Its name gives the client, the call and the reading at a glance.",
-        `<div class="mon-item"><span class="mi-bar"></span><span>${esc(pv.item)}</span></div>`)
-      + step(2, `Subitems: the follow-ups <span class="muted">(${pv.subitems.length})</span>`, "One under the item for each thing someone agreed to do. Who: a person's name if it was said, else Acme Leads (us, the lead agency) or the client.", subs)
+    : path + step(1, "The item", `One row on the board for this call. Its name${pv.columns.length ? " and the board's columns" : ""} give the client, the call and the reading at a glance.`,
+        `<div class="mon-item"><span class="mi-bar"></span><span>${esc(pv.item)}</span></div>${pv.columns.length ? `<div class="scroll"><table class="mon-sub"><thead><tr>${pv.columns.map(([t]) => `<th>${esc(t)}</th>`).join("")}</tr></thead>
+          <tbody><tr>${pv.columns.map(([t, v]) => `<td>${t === "Summary" ? '<span class="muted">the summary below</span>' : esc(v)}</td>`).join("")}</tr></tbody></table></div>` : ""}`)
+      + step(2, `Subitems: the action items <span class="muted">(${pv.subitems.length})</span>`, "One under the item for each thing someone agreed to do. Who: a person's name if it was said, else Acme Leads (us, the lead agency) or the client.", subs)
       + step(3, "The update: the report", "Posted on the item, like a comment, so anyone who opens it sees what happened on the call and why.", update) + ghl;
   return `<header class="rv-head"><div><span class="rv-eyebrow">Review before ${mon ? "sending" : "approving"}</span>
       <h2 id="rvTitle">${!mon ? "Approve this call?" : again ? "Update this call on Monday?" : "Send this call to Monday?"}</h2>
@@ -956,7 +960,7 @@ function reviewHtml(r, mon, item) {
     <div class="rv-body">${body}
       <section class="rv-confirm"><h3>By ${mon ? "sending" : "approving"}, you confirm that</h3><ul>
         <li>the summary says what happened on the call</li>
-        <li>a <b>${pct}%</b> risk of leaving and a <b>${esc(i.sentiment)}</b> client mood are right</li>
+        <li>a <b>${pct}%</b> risk of leaving and a <b>${esc(i.sentiment)}</b> sentiment are right</li>
         <li>the ${i.action_items.length} follow-up${i.action_items.length === 1 ? "" : "s"}, and who does each, are right</li></ul>
         ${mon ? '<p class="rv-hint">Ticking a follow-up here later adds a "Done" note to the item; editing the call later means reviewing it again.</p>' : ""}</section></div>
     <footer class="rv-foot"><button type="button" class="btn ghost" id="rvEdit">Correct the draft first</button><span class="grow"></span>
@@ -1003,7 +1007,7 @@ function drawActivity() {
 }
 $("#actFilters").onclick = e => { const b = e.target.closest("[data-af]"); if (!b) return; actFilter = b.dataset.af;
   $$("#actFilters button").forEach(x => x.setAttribute("aria-pressed", x === b)); drawActivity(); };
-const QKIND = {churn_reasons: "Why they might leave", upsell_signals: "Wants more", objections: "Complaint or concern", action_items: "Follow-up"};
+const QKIND = {churn_reasons: "Why they might leave", upsell_signals: "Upsell signal", objections: "Complaint or concern", action_items: "Action item"};
 const WHY = {loud: "louder", pitch: "higher", pitch_var: "more animated", wpm: "faster"};
 function voicePanel(r, where) {
   const v = r.voice || {}, sp = Object.entries(v.speakers || {});
@@ -1029,9 +1033,10 @@ const followRows = r => r.insight.action_items.map(a => [r.id, r.client.name, a.
 const CSV_HEAD = ["call", "client", "side", "person", "task", "due", "done"];
 function report(r) {
   const i = r.insight, who = a => person(r, a) || (a.owner === "us" ? "Us" : "Client");
-  return [`${r.client.name}, call ${r.id} (${day(r.created)})`, "", i.summary, "", `Sentiment: ${i.sentiment}. Churn risk: ${Math.round(i.churn_risk * 100)}%.`,
-    ...(r.alerts.length ? ["", "Alerts:", ...r.alerts.map(a => "- " + a)] : []),
-    "", "Follow-ups:", ...i.action_items.map(a => `- [${a.done ? "x" : " "}] ${who(a)}: ${a.task}${a.due ? ` (due ${a.due})` : ""}`)].join("\n");
+  return [`${r.client.name}, call ${r.id} (${day(r.created)})`, "", i.summary, "", `Sentiment: ${i.sentiment}. Risk of leaving: ${Math.round(i.churn_risk * 100)}%.`,
+    ...(r.alerts.length ? ["", "Alerts:", ...r.alerts.map(a => "- " + plain(a))] : []),
+    ...(i.upsell_signals.length ? ["", "Upsell signals:", ...i.upsell_signals.map(u => "- " + u.text)] : []),
+    "", "Action items:", ...i.action_items.map(a => `- [${a.done ? "x" : " "}] ${who(a)}: ${a.task}${a.due ? ` (due ${a.due})` : ""}`)].join("\n");
 }
 function recap(r) {
   const ours = r.insight.action_items.filter(a => a.owner === "us" && !a.done), theirs = r.insight.action_items.filter(a => a.owner === "client" && !a.done);
@@ -1165,6 +1170,7 @@ async function renderToday() {
     .filter((x, i, all) => all.findIndex(y => y.c.client_id === x.c.client_id) === i)  // one row per client
     .sort((a, b) => b.c.churn_risk - a.c.churn_risk);
   const drafts = firsts.filter(c => !c.approved).sort((a, b) => b.churn_risk - a.churn_risk);
+  const upsells = Object.values(latest).filter(c => c.upsell.length).sort((a, b) => b.upsell.length - a.upsell.length);
   const promised = firsts.flatMap(c => c.open.filter(a => a.owner === "us" && a.due).map(a => ({...a, call: c})));
   const todo = actions.filter(a => a.kind === "task" && !a.done);
   const hour = new Date().getHours();
@@ -1189,13 +1195,18 @@ async function renderToday() {
       <p class="help">Clients who may stop buying (their latest call scored ${Math.round(th * 100)}% or more), and calls where the automatic checks found something a person should look at.</p>
       ${attention.slice(0, 6).map(x => row(x.c, x.why, x.chip)).join("") || '<p class="empty-line">Nobody right now.</p>'}
       ${attention.length > 6 ? `<a class="more" href="#calls/flag">See all ${attention.length}</a>` : ""}</section>
+    <section class="card"><h3 class="sub">Upsell opportunities <span class="muted">${upsells.length}</span></h3>
+      <p class="help">Clients whose latest call showed signs they'd buy more: more states, more volume or a new product.</p>
+      ${upsells.slice(0, 5).map(c => row(c, c.upsell[0] + (c.upsell.length > 1 ? ` (and ${c.upsell.length - 1} more)` : ""),
+        `<span class="state st-ok">${c.upsell.length} upsell signal${c.upsell.length === 1 ? "" : "s"}</span>`)).join("") || '<p class="empty-line">None on the latest calls.</p>'}
+      ${upsells.length > 5 ? `<a class="more" href="#calls/upsell">See all ${upsells.length}</a>` : ""}</section>
     <div class="grid">
       <section class="card"><h3 class="sub">Waiting for your review <span class="muted">${drafts.length}</span></h3>
         <p class="help">The AI's drafts. Check one, fix anything wrong, approve it; only then does it go to Monday. Each row is one call with that call's own risk score.</p>
-        ${drafts.slice(0, 5).map(c => row(c, `${when(c.created)} · client mood ${c.sentiment}`)).join("") || '<p class="empty-line">All caught up.</p>'}
+        ${drafts.slice(0, 5).map(c => row(c, `${when(c.created)} · sentiment ${c.sentiment}`)).join("") || '<p class="empty-line">All caught up.</p>'}
         ${drafts.length > 5 ? `<a class="more" href="#calls/draft">See all ${drafts.length} &rarr;</a>` : ""}</section>
       <section class="card"><h3 class="sub">What we promised <span class="muted">${promised.length}</span></h3>
-        <p class="help">Our open follow-ups that have a due date.</p>
+        <p class="help">Our open action items that have a due date.</p>
         ${promised.slice(0, 5).map(a => `<a class="rowlink" href="#${esc(a.call.id)}"><span class="grow">${a.person ? `<span class="who-name">${esc(a.person)}</span>: ` : ""}${esc(a.task)}<br><span class="muted">${esc(a.call.client)} · due ${esc(a.due)}</span></span></a>`).join("") || '<p class="empty-line">Nothing with a date.</p>'}
         ${promised.length > 5 ? `<a class="more" href="#clients">See them by client &rarr;</a>` : ""}</section>
     </div>
